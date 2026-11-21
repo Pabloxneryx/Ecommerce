@@ -257,7 +257,7 @@ export const products: Product[] = [
     price: 1900,
     art: { kind: "earplugs", from: "#d7dde8", to: "#aeb8cc", accent: "#2b2f55" },
     benefits: [
-      "Réduction du bruit jusqu'à 27 dB (SNR)",
+      "Atténuent ronflements et bruits de fond",
       "Silicone médical ultra-souple, confortable sur le côté",
       "Réutilisables, 3 tailles d'embouts incluses",
     ],
@@ -265,7 +265,6 @@ export const products: Product[] = [
       "Ronflements, voisins, circulation : nos bouchons en silicone souple épousent le conduit auditif sans dépasser de l'oreille, pour dormir sur le côté sans gêne.",
     ],
     details: [
-      ["Atténuation", "SNR 27 dB"],
       ["Matière", "Silicone de grade médical, sans latex"],
       ["Contenu", "1 paire + embouts S/M/L + étui aimanté"],
       ["Durée de vie", "Environ 6 mois en usage quotidien"],

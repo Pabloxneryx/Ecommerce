@@ -1,0 +1,481 @@
+<title>Plan de lancement Nocéa</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout : rapport de travail, sommaire collant à gauche sur desktop, colonne unique de 72ch, tableaux défilants. Couleurs de la marque Nocéa. */
+:root {
+  --bg: #f6f1ea; --surface: #fffdf9; --ink: #23243a; --muted: #6b6a7c; --line: #e3dace;
+  --night: #1c2042; --gold: #a9823f; --ok: #2f7a55; --warn: #9a5b12; --warn-bg: #fbf0dc; --ok-bg: #e6f2ea; --risk: #a3352b; --risk-bg: #f8e4e1;
+  --display: "Fraunces", Georgia, "Times New Roman", serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #13152b; --surface: #1c1f3a; --ink: #ece6dc; --muted: #a5a2b8; --line: #2f3358;
+  --night: #e9d8b7; --gold: #d8b57c; --ok: #7fcfa2; --warn: #f0b86a; --warn-bg: #3a2e1a; --ok-bg: #1a3328; --risk: #f19a8f; --risk-bg: #3d2020; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #13152b; --surface: #1c1f3a; --ink: #ece6dc; --muted: #a5a2b8; --line: #2f3358;
+  --night: #e9d8b7; --gold: #d8b57c; --ok: #7fcfa2; --warn: #f0b86a; --warn-bg: #3a2e1a; --ok-bg: #1a3328; --risk: #f19a8f; --risk-bg: #3d2020; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 13px; }
+nav.toc p { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+nav.toc a { display: block; padding: 5px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--surface); outline: none; }
+main { min-width: 0; }
+header.top { border-bottom: 1px solid var(--line); padding-bottom: 28px; margin-bottom: 8px; }
+.eyebrow { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); font-weight: 600; margin: 0; }
+h1 { font-family: var(--display); font-weight: 400; font-size: clamp(34px, 5vw, 48px); line-height: 1.08; margin: 10px 0 14px; color: var(--night); text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1.15; color: var(--night); margin: 0 0 6px; text-wrap: balance; }
+h3 { font-size: 15px; font-weight: 600; margin: 26px 0 8px; }
+section { padding-top: 48px; scroll-margin-top: 16px; }
+section > .lede { color: var(--muted); margin: 0 0 18px; max-width: 72ch; }
+p, li { max-width: 72ch; }
+.meta { color: var(--muted); font-size: 13px; }
+.callout { border-radius: 14px; padding: 16px 18px; margin: 16px 0; background: var(--surface); border: 1px solid var(--line); }
+.callout.warn { background: var(--warn-bg); border-color: transparent; }
+.callout.risk { background: var(--risk-bg); border-color: transparent; }
+.callout strong:first-child { display: block; margin-bottom: 4px; }
+.decisions { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 18px 0 0; }
+.decision { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.decision b { display: block; font-family: var(--display); font-weight: 600; font-size: 17px; color: var(--night); margin-bottom: 4px; }
+.decision span { font-size: 14px; color: var(--muted); }
+.scroll { overflow-x: auto; margin: 14px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; min-width: 760px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tfoot td { font-weight: 600; background: var(--bg); }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.risk { background: var(--risk-bg); color: var(--risk); }
+.est { color: var(--warn); font-weight: 600; }
+a { color: var(--night); text-underline-offset: 3px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; min-width: 0; }
+.card h4 { margin: 0 0 6px; font-size: 14px; }
+.card p, .card li { font-size: 14px; }
+.card ul { padding-left: 18px; margin: 6px 0 0; }
+.copyblock { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px 14px; margin: 12px 0; min-width: 0; }
+.copyblock .label { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); font-weight: 600; margin: 0 0 8px; padding-right: 80px; }
+.copyblock .text { white-space: pre-wrap; font-size: 14px; margin: 0; overflow-wrap: anywhere; }
+.copy { position: absolute; top: 12px; right: 12px; font: 600 12px var(--body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.copy:hover { border-color: var(--muted); }
+.copy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.timeline { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 0; border-left: 2px solid var(--line); }
+.timeline li { position: relative; padding: 0 0 18px 22px; max-width: none; }
+.timeline li::before { content: ""; position: absolute; left: -7px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 2px solid var(--gold); }
+.timeline .when { font-size: 12px; font-weight: 600; color: var(--gold); letter-spacing: .04em; }
+.timeline .what { font-weight: 600; }
+.sources { font-size: 13px; color: var(--muted); }
+.sources li { margin-bottom: 4px; }
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 24px 64px; }
+  nav.toc { position: static; margin-bottom: 8px; }
+  nav.toc ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+html { scroll-behavior: smooth; }
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="Sommaire">
+  <p>Sommaire</p>
+  <ol>
+    <li><a href="#synthese">Synthèse</a></li>
+    <li><a href="#gamme">Gamme de lancement</a></li>
+    <li><a href="#sourcing">Sourcing et marges</a></li>
+    <li><a href="#achat">Premier achat</a></li>
+    <li><a href="#conformite">Conformité</a></li>
+    <li><a href="#cible">Cible et message</a></li>
+    <li><a href="#budget">Budget et canaux</a></li>
+    <li><a href="#calendrier">Calendrier 90 jours</a></li>
+    <li><a href="#social">Contenus TikTok / Reels</a></li>
+    <li><a href="#ads">Publicités Meta</a></li>
+    <li><a href="#emails">E-mails</a></li>
+    <li><a href="#influence">Influence</a></li>
+    <li><a href="#seo">SEO et Pinterest</a></li>
+    <li><a href="#kpi">Indicateurs</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <p class="eyebrow">Nocéa · rituels du sommeil</p>
+  <h1>Plan de lancement : produits, fournisseurs et communication</h1>
+  <p>Construit avec les skills Nexscope (dropshipping-product-research, ecommerce-marketing-strategy-builder, social-media, email-marketing-builder, influencer-outreach) et une recherche fournisseurs au 21 novembre 2026.</p>
+  <p class="meta">Les chiffres marqués <span class="est">≈</span> sont des estimations à confirmer par devis. Les prix « vérifiés » sont des prix catalogue publics, pas des devis négociés.</p>
+</header>
+
+<section id="synthese">
+  <h2>Synthèse</h2>
+  <p class="lede">Ce qu'il faut retenir avant d'envoyer le premier message à un fournisseur.</p>
+  <div class="decisions">
+    <div class="decision"><b>Lancer avec 6 produits, pas 10</b><span>Masque, brume, infusion, bouchons, lampe réveil et coffret. Couverture, diffuseur, taie et bougie arrivent en mars.</span></div>
+    <div class="decision"><b>Lancement le 12 janvier</b><span>Noël est trop proche pour recevoir un stock à ta marque. Janvier est le meilleur mois pour le sommeil : bonnes résolutions, matins sombres, Blue Monday.</span></div>
+    <div class="decision"><b>≈ 3 500 € de stock initial</b><span>Petites séries : 50 à 200 unités par produit. On recommande d'abord ce qui part.</span></div>
+    <div class="decision"><b>Marge brute ≈ 70 %</b><span>Le masque et la lampe portent la rentabilité. Le panier visé est de 55 à 65 €, poussé par le seuil de livraison offerte à 60 €.</span></div>
+  </div>
+  <div class="callout warn">
+    <strong>Pour Noël : constituer l'audience, pas vendre</strong>
+    Utilise décembre pour commander les échantillons, faire les photos, ouvrir les comptes sociaux et remplir la liste e-mail (popup −10 % déjà en place). Le premier jour de vente se fera alors devant une audience qui attend.
+  </div>
+</section>
+
+<section id="gamme">
+  <h2>Gamme de lancement</h2>
+  <p class="lede">Critères des skills : marge supérieure à 60 %, produit léger à expédier, faible risque de retour, facile à montrer en vidéo.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Produit</th><th>Décision</th><th>Pourquoi</th></tr></thead>
+    <tbody>
+      <tr><td>Masque en soie de mûrier</td><td><span class="pill ok">Lancement</span></td><td>Produit d'appel : marge la plus forte, 50 g, très visuel en vidéo, offrable.</td></tr>
+      <tr><td>Brume d'oreiller</td><td><span class="pill ok">Lancement</span></td><td>Produit consommable : il crée le réachat. Des labos français acceptent 20 à 50 unités.</td></tr>
+      <tr><td>Infusion Nuit Calme</td><td><span class="pill ok">Lancement</span></td><td>Petit prix qui fait monter le panier au-dessus de 60 €. TVA à 5,5 %.</td></tr>
+      <tr><td>Bouchons d'oreilles silicone</td><td><span class="pill ok">Lancement</span></td><td>Achat complémentaire du masque, coût très faible. Voir la conformité avant d'annoncer une atténuation chiffrée.</td></tr>
+      <tr><td>Lampe réveil</td><td><span class="pill ok">Lancement</span></td><td>Parfaite pour les matins sombres de janvier, marge élevée. Lot test de 50 unités, déclaration CE à exiger.</td></tr>
+      <tr><td>Coffret Rituel Nuit</td><td><span class="pill ok">Lancement</span></td><td>Panier de 65 € qui débloque la livraison offerte. Il sert aussi pour la Saint-Valentin.</td></tr>
+      <tr><td>Taie en soie</td><td><span class="pill warn">Mars</span></td><td>Coût unitaire plus élevé, deux formats à stocker. À ajouter quand le masque aura prouvé la demande pour la soie.</td></tr>
+      <tr><td>Bougie de massage</td><td><span class="pill warn">Mars</span></td><td>C'est un cosmétique (contact avec la peau) : dossier labo plus long.</td></tr>
+      <tr><td>Couverture lestée</td><td><span class="pill warn">Mars</span></td><td>7 kg à stocker et à expédier : le port mange la marge si la livraison est offerte. Le marché français est encombré (VEVOR, vidaXL, Emma).</td></tr>
+      <tr><td>Diffuseur céramique</td><td><span class="pill risk">À revoir</span></td><td>Pas de fournisseur céramique trouvé à petit volume. Option rapide : revendre un diffuseur de marque via BigBuy, mais l'offre devient moins différenciante.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="sourcing">
+  <h2>Sourcing et marges</h2>
+  <p class="lede">Coût rendu = prix usine + transport aérien, droits et frais de dédouanement (≈ +35 % pour de petits envois depuis la Chine), + emballage. Marge brute calculée sur le prix HT.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Produit</th><th>Piste fournisseur</th><th class="num">Prix usine</th><th class="num">MOQ</th><th class="num">Coût rendu</th><th class="num">Prix TTC</th><th class="num">Marge HT</th></tr></thead>
+    <tbody>
+      <tr><td>Masque soie 22 momme 6A</td><td>Usine chinoise, logo personnalisé (<a href="https://china.org.ru/product/1600526547810" target="_blank" rel="noopener">fiche</a>). Alternative UE sans logo : grossistes sur <a href="https://www.faire.com/product/p_gqn2y7d2mt" target="_blank" rel="noopener">Faire</a> (≈ 22–55 € HT, trop cher pour ta marque).</td><td class="num">4,30–5,29 $ <span class="pill ok">vérifié</span></td><td class="num">100</td><td class="num est">≈ 7,30 €</td><td class="num">39 €</td><td class="num">≈ 78 %</td></tr>
+      <tr><td>Brume d'oreiller 100 ml</td><td>Labos français en marque blanche : <a href="https://cosmetique-marque-blanche.fr/" target="_blank" rel="noopener">Cosmétique Marque Blanche</a> (20/réf.), <a href="https://www.oomylab.com/marque-blanche/" target="_blank" rel="noopener">Oomylab</a> (50 pièces), <a href="https://www.holicosmetiques.com/creer-sa-marque-de-cosmetique/" target="_blank" rel="noopener">Holi</a> (sans minimum).</td><td class="num est">≈ 5–8 €</td><td class="num">20–50</td><td class="num est">≈ 6,50 €</td><td class="num">24 €</td><td class="num">≈ 68 %</td></tr>
+      <tr><td>Infusion bio, 20 sachets</td><td>Herboristerie ou conditionneur français certifié bio (à démarcher : annuaires bio, salon Natexpo). Les offres chinoises en marque blanche sont incompatibles avec une mention « bio France ».</td><td class="num est">≈ 2,50–4 €</td><td class="num est">≈ 100</td><td class="num est">≈ 3,50 €</td><td class="num">14 €</td><td class="num">≈ 74 %</td></tr>
+      <tr><td>Bouchons silicone + étui</td><td>Usines avec logo et étui personnalisé (<a href="https://www.alibaba.com/product-introduction/CE-Certified-Silicone-Earplugs-with-Custom_1601032542357.html" target="_blank" rel="noopener">exemple</a>). Grossiste UE pour tester : <a href="https://www.faire.com/product/p_h759rbjapu" target="_blank" rel="noopener">Faire</a>.</td><td class="num est">≈ 0,50–1 €</td><td class="num est">≈ 200</td><td class="num est">≈ 1,20 €</td><td class="num">19 €</td><td class="num">≈ 92 %</td></tr>
+      <tr><td>Lampe réveil (aube + radio FM)</td><td>Modèle avec sons et FM : 13 $ dès 2 pièces, 10,50 $ à 5 000. Modèle simple CE/RoHS : 6,35 $ dès 50, logo à partir de 3 000 (<a href="https://www.alibaba.com/product-introduction/2022-CE-ROHS-Wake-Up-Light_60495089497.html" target="_blank" rel="noopener">fiche</a>).</td><td class="num">6,35–13 $ <span class="pill ok">vérifié</span></td><td class="num">2–200</td><td class="num est">≈ 15 €</td><td class="num">89 €</td><td class="num">≈ 80 %</td></tr>
+      <tr><td>Coffret Rituel Nuit</td><td>Masque + brume + infusion + coffret rigide imprimé (cartonnier français ou fournisseur d'emballages, ≈ 2,50 € à 100 unités).</td><td class="num">—</td><td class="num est">≈ 100</td><td class="num est">≈ 19,80 €</td><td class="num">65 €</td><td class="num">≈ 63 %</td></tr>
+      <tr><td>Couverture lestée 7 kg (mars)</td><td>Usines référencées sur <a href="https://www.globalsources.com/category/weighted-blankets-manufacturer-supplier_43338/?pageNum=2" target="_blank" rel="noopener">Global Sources</a> et Yiwugo, prix sur devis. En France, l'entrée de gamme est vendue dès ≈ 51 € (Kaufland).</td><td class="num est">sur devis</td><td class="num est">≈ 50</td><td class="num est">≈ 35–45 €</td><td class="num">149 €</td><td class="num est">≈ 55 % après port</td></tr>
+    </tbody>
+  </table></div>
+  <p class="meta">Frais à déduire en plus : Stripe ≈ 1,5 % + 0,25 € par carte européenne, carton et papier de soie ≈ 1,20 €, Colissimo ≈ 5–7 € quand la livraison est offerte. La lampe et les bouchons ont les meilleures marges, mais ce sont aussi les produits où un mauvais lot coûte le plus cher en retours : commande toujours un échantillon d'abord.</p>
+
+  <h3>Messages à envoyer aux fournisseurs</h3>
+  <div class="copyblock"><p class="label">Demande de devis usine (anglais)</p><button class="copy" type="button">Copier</button><p class="text">Hello,
+
+We are Nocéa, a French sleep-wellness brand launching in January 2027. We are interested in your [product name / link].
+
+Could you please quote:
+1. Unit price for 100 / 300 / 1,000 pcs, with our logo (embroidery or print) and custom packaging
+2. Sample cost and lead time (we would like 3 samples in 2 colours)
+3. Production lead time and air shipping cost to Paris, France (DDP if possible)
+4. Certificates: for textiles OEKO-TEX or SGS composition test (100% mulberry silk, 22 momme, grade 6A); for electronics the EU Declaration of Conformity with LVD, EMC and RoHS test reports
+5. Whether you can name an EU responsible person or provide the documents we need under the EU General Product Safety Regulation
+
+Thank you, we look forward to working with you.
+[Prénom], Nocéa</p></div>
+  <div class="copyblock"><p class="label">Demande à un laboratoire français (brume, bougie)</p><button class="copy" type="button">Copier</button><p class="text">Bonjour,
+
+Je lance Nocéa, une marque de rituels du sommeil vendue en ligne à partir de janvier 2027. Je souhaite développer en marque blanche une brume d'oreiller 100 ml (base eau florale de lavande bio, huile essentielle de lavande fine et camomille romaine, sans alcool, flacon verre ambré), puis une bougie de massage.
+
+Pourriez-vous m'indiquer :
+– vos minimums par référence et le prix unitaire pour 50, 100 et 300 unités ;
+– si vous prenez en charge le DIP, l'évaluation de sécurité et la notification CPNP ;
+– la possibilité d'une certification Cosmos/Ecocert ;
+– vos délais pour une première production livrée avant le 8 janvier ;
+– le coût d'échantillons.
+
+Merci beaucoup,
+[Prénom Nom], Nocéa · [téléphone]</p></div>
+</section>
+
+<section id="achat">
+  <h2>Premier achat</h2>
+  <p class="lede">Dimensionné pour environ 8 semaines de ventes à un rythme de démarrage (≈ 5 à 8 commandes par jour), en gardant de la trésorerie pour la publicité.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Ligne</th><th class="num">Quantité</th><th class="num">Coût unitaire</th><th class="num">Total</th></tr></thead>
+    <tbody>
+      <tr><td>Masques soie (2 coloris)</td><td class="num">150</td><td class="num">7,30 €</td><td class="num">1 095 €</td></tr>
+      <tr><td>Brume d'oreiller</td><td class="num">60</td><td class="num">6,50 €</td><td class="num">390 €</td></tr>
+      <tr><td>Frais de dossier labo (DIP, évaluation de sécurité)</td><td class="num">1</td><td class="num est">≈ 400 €</td><td class="num est">≈ 400 €</td></tr>
+      <tr><td>Infusions</td><td class="num">100</td><td class="num">3,50 €</td><td class="num">350 €</td></tr>
+      <tr><td>Bouchons + étui</td><td class="num">200</td><td class="num">1,20 €</td><td class="num">240 €</td></tr>
+      <tr><td>Lampes réveil (sans logo)</td><td class="num">50</td><td class="num">15 €</td><td class="num">750 €</td></tr>
+      <tr><td>Coffrets rigides imprimés</td><td class="num">80</td><td class="num">2,50 €</td><td class="num">200 €</td></tr>
+      <tr><td>Échantillons et transport express</td><td class="num">—</td><td class="num">—</td><td class="num est">≈ 300 €</td></tr>
+    </tbody>
+    <tfoot><tr><td>Total</td><td></td><td></td><td class="num">≈ 3 725 €</td></tr></tfoot>
+  </table></div>
+</section>
+
+<section id="conformite">
+  <h2>Conformité</h2>
+  <p class="lede">Les points qui peuvent faire retirer un produit ou valoir une amende. À traiter avant le lancement.</p>
+  <div class="cards">
+    <div class="card"><h4>Sécurité des produits (GPSR)</h4><p>Depuis décembre 2024, tout produit vendu en ligne dans l'UE doit avoir un opérateur responsable établi dans l'UE. Si tu importes de Chine, c'est toi : garde la fiche technique, les tests et les coordonnées du fabricant, et affiche-les sur la fiche produit.</p></div>
+    <div class="card"><h4>Lampe : marquage CE</h4><p>Exige la Déclaration de conformité UE et les rapports LVD, EMC et RoHS du modèle exact. Ajoute le logo DEEE (poubelle barrée) et une notice en français.</p></div>
+    <div class="card"><h4>Brume et bougie : cosmétiques</h4><p>Il faut une personne responsable, un DIP, une évaluation de sécurité et une notification CPNP. Un bon labo s'en charge. Les allergènes des huiles essentielles doivent figurer sur l'étiquette.</p></div>
+    <div class="card"><h4>Bouchons : pas de chiffre sans certification</h4><p>Annoncer une atténuation (« −27 dB ») en fait un équipement de protection individuelle (norme EN 352-2, organisme notifié). Sans ce certificat, garde un discours de confort. Je l'ai déjà retiré du site.</p></div>
+    <div class="card"><h4>Allégations</h4><p>Jamais « soigne l'insomnie » ni « fait dormir ». Préfère « accompagne votre rituel du soir » ou « plantes traditionnellement utilisées pour la détente ». Les mentions « bio » et « fabriqué en France » ne valent que si elles sont prouvées par ton fournisseur.</p></div>
+    <div class="card"><h4>Prix et avis</h4><p>Un prix barré doit être le prix le plus bas des 30 derniers jours (directive Omnibus). Les faux avis sont une pratique commerciale trompeuse. Le site respecte déjà ces deux règles.</p></div>
+  </div>
+</section>
+
+<section id="cible">
+  <h2>Cible et message</h2>
+  <p class="lede">Persona déduit de la catégorie et du prix (aucune donnée client pour l'instant).</p>
+  <div class="cards">
+    <div class="card"><h4>Persona principal : Camille, 29–42 ans</h4><ul><li>Cadre ou indépendante en ville, journées denses, s'endort avec son téléphone.</li><li>Achète Typology, Aroma-Zone, Nature &amp; Découvertes ; suit des comptes bien-être et organisation.</li><li>Frein : « encore un gadget ». Déclencheur : un rituel simple, beau, qu'elle peut montrer.</li><li>Où la trouver : Instagram, TikTok, Pinterest (recherches « routine du soir »).</li></ul></div>
+    <div class="card"><h4>Persona cadeau : Thomas, 30–50 ans</h4><ul><li>Cherche un cadeau pour sa compagne, sa mère ou une collègue : Saint-Valentin, fête des mères, anniversaires.</li><li>Veut du prêt-à-offrir, une livraison rapide et un message personnalisé.</li><li>Où le trouver : recherche Google « idée cadeau détente », Meta Ads.</li></ul></div>
+  </div>
+  <h3>Positionnement</h3>
+  <p>Pour les actifs qui dorment mal parce qu'ils ne décrochent pas, Nocéa est la marque de rituels du soir qui transforme 20 minutes en signal de sommeil. Contrairement aux gadgets et aux compléments, Nocéa mise sur des gestes simples et des matières nobles, avec 30 nuits pour essayer.</p>
+  <h3>Trois angles de message</h3>
+  <div class="cards">
+    <div class="card"><h4>Le rituel</h4><p>« Ton cerveau a besoin d'un signal pour décrocher. » Montre la routine en trois gestes.</p></div>
+    <div class="card"><h4>Le noir total</h4><p>« La lumière te réveille avant ton réveil. » Démonstration du masque, sensation de la soie.</p></div>
+    <div class="card"><h4>Le cadeau qui sert</h4><p>« Offre des nuits, pas un objet de plus. » Coffret, message imprimé, colis sans prix.</p></div>
+  </div>
+</section>
+
+<section id="budget">
+  <h2>Budget et canaux</h2>
+  <p class="lede">Je ne connais pas ton budget : voici trois paliers mensuels. Avec une marge brute d'environ 32 € par commande moyenne, le coût d'acquisition maximum rentable dès la première commande tourne autour de 20–25 €.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Canal</th><th class="num">500 €/mois</th><th class="num">1 500 €/mois</th><th class="num">3 000 €/mois</th><th>Rôle</th></tr></thead>
+    <tbody>
+      <tr><td>Contenu organique (TikTok, Reels, Pinterest)</td><td class="num">temps</td><td class="num">temps</td><td class="num">300 €</td><td>Notoriété et matière pour les pubs. 4 vidéos par semaine minimum.</td></tr>
+      <tr><td>Influence (micro, 5–50 k abonnés)</td><td class="num">250 €</td><td class="num">350 €</td><td class="num">700 €</td><td>Produits offerts + affiliation à 15 %. Rémunération seulement pour les meilleurs.</td></tr>
+      <tr><td>Meta Ads (Instagram, Facebook)</td><td class="num">200 €</td><td class="num">900 €</td><td class="num">1 500 €</td><td>Retargeting d'abord, puis prospection avec les vidéos qui marchent en organique.</td></tr>
+      <tr><td>Google Shopping et recherche</td><td class="num">—</td><td class="num">200 €</td><td class="num">400 €</td><td>Intention d'achat : « masque de sommeil soie », « coffret cadeau détente ».</td></tr>
+      <tr><td>Outil e-mail (Brevo, Klaviyo)</td><td class="num">50 €</td><td class="num">50 €</td><td class="num">100 €</td><td>Bienvenue, panier abandonné, post-achat. Le canal le plus rentable.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="meta">Recommandation : commence au palier 1 500 € si possible. En dessous, les pubs Meta n'ont pas assez de données pour apprendre et l'essentiel repose sur l'organique.</p>
+</section>
+
+<section id="calendrier">
+  <h2>Calendrier 90 jours</h2>
+  <ol class="timeline">
+    <li><span class="when">24 nov – 6 déc</span><div class="what">Échantillons et devis</div>Envoyer les messages fournisseurs ci-dessus (masque, lampe, bouchons, 3 labos, 2 herboristeries). Ouvrir Instagram, TikTok et Pinterest @nocea. Brancher un outil e-mail sur le site.</li>
+    <li><span class="when">7 – 20 déc</span><div class="what">Choix et commande</div>Tester les échantillons pendant une semaine, comparer, passer commande avant le 15 décembre (fermetures du Nouvel An chinois fin janvier 2027 : ne pas attendre). Publier 3 vidéos par semaine de type « je construis ma marque ».</li>
+    <li><span class="when">21 déc – 4 janv</span><div class="what">Contenu et liste d'attente</div>Shooting photo et vidéo avec les échantillons. Contenus « routine du soir pour la nouvelle année ». Objectif : 300 inscrits e-mail.</li>
+    <li><span class="when">5 – 11 janv</span><div class="what">Réception et préparation</div>Contrôle qualité, photos produit sur le site, envoi des colis à 15 micro-influenceuses, mise en route de Stripe en réel.</li>
+    <li><span class="when">12 janv</span><div class="what">Lancement « Janvier, mois du sommeil »</div>E-mail à la liste (−10 % pendant 72 h pour les inscrits), publications des influenceuses, première campagne Meta en retargeting.</li>
+    <li><span class="when">18 janv</span><div class="what">Blue Monday</div>Contenu « le lundi le plus déprimant de l'année : 3 gestes pour mieux dormir ce soir ». Mise en avant de la lampe réveil.</li>
+    <li><span class="when">26 janv – 13 févr</span><div class="what">Saint-Valentin</div>« Coffret duo » (2 masques + brume) et page cadeau. Dernier jour garanti pour la livraison : 10 février.</li>
+    <li><span class="when">Fin févr</span><div class="what">Bilan et réassort</div>Recommander les best-sellers, couper ce qui ne part pas, lancer la taie et la bougie si le masque dépasse 40 % des ventes.</li>
+    <li><span class="when">19 mars</span><div class="what">Journée mondiale du sommeil</div>Temps fort médiatique : communiqué de presse aux rubriques bien-être, collaboration avec un compte expert du sommeil.</li>
+  </ol>
+</section>
+
+<section id="social">
+  <h2>Contenus TikTok / Reels</h2>
+  <p class="lede">Trois piliers : le rituel (40 %), les coulisses de la marque (30 %), la démonstration produit (30 %). Format 15–30 s, accroche dans la première seconde, sous-titres incrustés. La tendance « sleepmaxxing » attire beaucoup de vues, mais des médecins critiquent ses excès (bande sur la bouche, compléments) : positionne Nocéa comme l'alternative douce et sans risque.</p>
+  <div class="copyblock"><p class="label">Script 1 · Rituel · « Ma routine de 20 minutes »</p><button class="copy" type="button">Copier</button><p class="text">ACCROCHE (texte à l'écran) : Je m'endormais à 1 h du matin. Voici ce que j'ai changé.
+PLAN 1 : téléphone posé dans une boîte, minuterie 21 h 40.
+PLAN 2 : bouilloire, infusion Nuit Calme qui infuse (gros plan sur la vapeur).
+PLAN 3 : trois pulvérisations de brume sur l'oreiller, ralenti.
+PLAN 4 : masque en soie posé, lumière éteinte, écran noir 1 seconde.
+TEXTE FINAL : Même heure, mêmes gestes, chaque soir. Ton cerveau apprend.
+LÉGENDE : Le secret, ce n'est pas le produit, c'est la répétition. Tu commences ce soir ? 🌙 #routinedusoir #sommeil #sleeptok</p></div>
+  <div class="copyblock"><p class="label">Script 2 · Démo · « Le test de la lampe torche »</p><button class="copy" type="button">Copier</button><p class="text">ACCROCHE : Est-ce qu'un masque de sommeil bloque vraiment TOUTE la lumière ?
+PLAN 1 : pièce sombre, lampe torche braquée sur le visage avec un masque plat bon marché, la lumière passe sur les côtés.
+PLAN 2 : même test avec le masque Nocéa galbé : noir total, on cligne des yeux librement.
+PLAN 3 : gros plan sur les coques, « 1 cm d'espace devant chaque œil, zéro pression ».
+LÉGENDE : 22 momme de soie de mûrier, et tes cils te disent merci. Lien en bio.</p></div>
+  <div class="copyblock"><p class="label">Script 3 · Coulisses · « J'ai reçu 6 échantillons de soie »</p><button class="copy" type="button">Copier</button><p class="text">ACCROCHE : J'ai commandé 6 masques en soie pour lancer ma marque. Un seul a passé le test.
+PLANS : test au toucher, test de la brûlure sur un fil (la vraie soie sent le cheveu brûlé), test de lavage, comparaison des coutures.
+FIN : « Celui-ci sera le masque Nocéa. Lancement le 12 janvier. »
+LÉGENDE : Tu veux voir la suite ? Abonne-toi, je raconte tout le lancement.</p></div>
+  <div class="copyblock"><p class="label">Script 4 · Rituel · « Pourquoi tu te réveilles fatigué·e en hiver »</p><button class="copy" type="button">Copier</button><p class="text">ACCROCHE : Si ton réveil sonne dans le noir, ce n'est pas un manque de volonté.
+VOIX OFF : En hiver, ton corps attend la lumière pour se réveiller. Une alarme dans le noir te sort du sommeil d'un coup. J'ai remplacé la mienne par une lampe qui simule l'aube pendant 30 minutes.
+PLAN : timelapse de la chambre qui s'éclaire progressivement à 6 h 30.
+LÉGENDE : Le réveil le plus doux que j'ai testé. #hiver #reveil #matinroutine</p></div>
+  <div class="copyblock"><p class="label">Script 5 · Cadeau · « Le cadeau que personne ne range au placard »</p><button class="copy" type="button">Copier</button><p class="text">ACCROCHE : Le cadeau qu'elle utilisera vraiment tous les soirs.
+PLANS : ouverture du coffret (ruban, papier de soie), carte avec message manuscrit, les trois produits alignés.
+TEXTE : Masque en soie, brume d'oreiller, infusion. Message imprimé, aucun prix dans le colis.
+LÉGENDE : Saint-Valentin, anniversaire, merci… Offre des nuits, pas un objet de plus.</p></div>
+  <p class="meta">Autres idées pour tenir 4 vidéos par semaine : « 3 erreurs qui ruinent ton sommeil », avant/après de l'emballage d'un colis, réponse en vidéo aux commentaires, « ce que je mets dans ma valise pour bien dormir à l'hôtel », vidéos ASMR de pulvérisation et de soie.</p>
+</section>
+
+<section id="ads">
+  <h2>Publicités Meta</h2>
+  <p class="lede">Une campagne Advantage+ achats, 3 visuels par angle. Les vidéos organiques qui dépassent la moyenne en taux de rétention deviennent les publicités.</p>
+  <div class="copyblock"><p class="label">Angle rituel · prospection</p><button class="copy" type="button">Copier</button><p class="text">Texte principal : Tu t'endors avec ton téléphone et tu te réveilles déjà fatigué·e ? Ton cerveau a besoin d'un signal pour décrocher. Nos rituels du soir tiennent en 20 minutes : une infusion, trois pulvérisations de brume, le noir complet de la soie.
+Titre : 30 nuits pour essayer
+Description : Livraison offerte dès 60 €
+Bouton : Acheter</p></div>
+  <div class="copyblock"><p class="label">Angle produit · masque</p><button class="copy" type="button">Copier</button><p class="text">Texte principal : La lumière te réveille avant ton réveil. Notre masque en soie de mûrier 22 momme bloque 100 % de la lumière sans appuyer sur tes yeux, sans marquer ta peau, sans écraser tes cils.
+Titre : Le noir total, en douceur
+Description : 39 € · expédié sous 24 h
+Bouton : Découvrir</p></div>
+  <div class="copyblock"><p class="label">Angle cadeau · Saint-Valentin</p><button class="copy" type="button">Copier</button><p class="text">Texte principal : Cette année, offre des nuits plus douces. Le Coffret Rituel Nuit réunit masque en soie, brume d'oreiller et infusion bio, avec ton message imprimé et aucun prix dans le colis.
+Titre : Le cadeau qui sert chaque soir
+Description : Livré avant le 14 février si commandé avant le 10
+Bouton : Offrir</p></div>
+  <div class="copyblock"><p class="label">Retargeting · visiteurs sans achat (7 jours)</p><button class="copy" type="button">Copier</button><p class="text">Texte principal : Toujours en train d'y penser ? Tu as 30 nuits pour essayer, et le retour est gratuit si ça ne te convient pas.
+Titre : Ton rituel t'attend
+Bouton : Finaliser ma commande</p></div>
+</section>
+
+<section id="emails">
+  <h2>E-mails automatiques</h2>
+  <p class="lede">Trois séquences à brancher dès le lancement dans Brevo ou Klaviyo. Le site enregistre déjà les inscrits (popup, pied de page, checkout) dans la base de données.</p>
+  <h3>Bienvenue (inscription newsletter)</h3>
+  <div class="copyblock"><p class="label">E-mail 1 · immédiat</p><button class="copy" type="button">Copier</button><p class="text">Objet : Ton code −10 % (et la règle des 20 minutes)
+Variante test : Bienvenue dans le rituel 🌙
+
+Bonsoir,
+
+Merci de nous rejoindre. Voici ton code : BIENVENUE10, valable sur ta première commande.
+
+Une seule règle pour commencer ce soir : 20 minutes avant de dormir, même heure, mêmes gestes. Lumière tamisée, téléphone hors de la chambre, et un signal que ton cerveau associe au sommeil (une odeur, une boisson chaude, le noir).
+
+C'est ce que nos produits rendent plus facile, et plus beau.
+
+[Découvrir les rituels]
+
+À très vite,
+L'équipe Nocéa</p></div>
+  <div class="copyblock"><p class="label">E-mail 2 · J+2</p><button class="copy" type="button">Copier</button><p class="text">Objet : Pourquoi la lumière te réveille avant ton réveil
+
+Même paupières fermées, ta rétine perçoit la lumière : lampadaire, veille de télé, aube d'été. Résultat : un sommeil plus léger au petit matin.
+
+Notre masque en soie bloque 100 % de la lumière grâce à ses coques galbées, sans appuyer sur les yeux. C'est notre best-seller, et celui par lequel nous conseillons de commencer.
+
+[Voir le masque · 39 €]
+
+Ton code BIENVENUE10 est toujours valable.</p></div>
+  <div class="copyblock"><p class="label">E-mail 3 · J+5</p><button class="copy" type="button">Copier</button><p class="text">Objet : Ton code expire bientôt
+
+Petit rappel : ton code BIENVENUE10 (−10 %) est valable encore 48 h.
+
+Et souviens-toi : tu as 30 nuits pour essayer. Si ça ne te convient pas, le retour est gratuit.
+
+[Utiliser mon code]</p></div>
+  <h3>Panier abandonné</h3>
+  <div class="copyblock"><p class="label">E-mail 1 · H+1</p><button class="copy" type="button">Copier</button><p class="text">Objet : Ton rituel t'attend
+
+Tu as laissé quelques articles dans ton panier. On les garde au chaud pour toi.
+
+[Récapitulatif du panier]
+
+Expédié sous 24 h · 30 nuits pour essayer · Retours gratuits
+
+[Reprendre ma commande]</p></div>
+  <div class="copyblock"><p class="label">E-mail 2 · H+24</p><button class="copy" type="button">Copier</button><p class="text">Objet : Une question avant de commander ?
+
+Tu hésites sur le poids de la couverture, sur la taille de la taie ou sur le bon cadeau ? Réponds simplement à cet e-mail, une vraie personne te répond sous 24 h.
+
+[Reprendre ma commande]</p></div>
+  <h3>Après l'achat</h3>
+  <div class="copyblock"><p class="label">E-mail 1 · à l'expédition</p><button class="copy" type="button">Copier</button><p class="text">Objet : Ton colis est en route 📦
+
+Bonne nouvelle, ta commande est partie. Suivi Colissimo : [lien].
+
+En attendant, voici comment tirer le meilleur de ton rituel : [lien vers l'article « La routine de 20 minutes »].</p></div>
+  <div class="copyblock"><p class="label">E-mail 2 · J+10 après livraison</p><button class="copy" type="button">Copier</button><p class="text">Objet : Alors, ces premières nuits ?
+
+Ça fait dix nuits que tu as reçu ton colis. Ton avis aide d'autres personnes à mieux dormir, qu'il soit enthousiaste ou critique : nous publions tous les avis vérifiés.
+
+[Donner mon avis en 1 minute]</p></div>
+  <div class="copyblock"><p class="label">E-mail 3 · J+35 (réassort brume et infusion)</p><button class="copy" type="button">Copier</button><p class="text">Objet : Ta brume arrive bientôt au bout ?
+
+Un flacon tient environ 5 semaines à raison de trois pulvérisations par soir. Pour ne pas casser ton rituel, pense à recommander ta brume et ton infusion.
+
+[Recommander]</p></div>
+</section>
+
+<section id="influence">
+  <h2>Influence</h2>
+  <p class="lede">Viser des micro-créatrices et micro-créateurs : 15 envois au lancement, puis 10 par mois. Pas de paiement fixe au départ : produit offert + code personnel avec 15 % de commission.</p>
+  <div class="cards">
+    <div class="card"><h4>Profils à cibler</h4><ul><li>Routines du soir, « that girl », slow living (5–50 k).</li><li>Mamans de jeunes enfants, qui parlent sommeil au quotidien.</li><li>Comptes déco chambre et cocooning.</li><li>Sophrologues et coachs bien-être (crédibilité, sans allégation médicale).</li></ul></div>
+    <div class="card"><h4>Critères de sélection</h4><ul><li>Taux d'engagement supérieur à 3 %.</li><li>Audience majoritairement en France (vérifier les stats).</li><li>Esthétique cohérente avec Nocéa : lumière douce, intérieurs calmes.</li><li>Déjà des collaborations déclarées proprement (#pub, #collab).</li></ul></div>
+  </div>
+  <div class="copyblock"><p class="label">Message de prise de contact (DM ou e-mail)</p><button class="copy" type="button">Copier</button><p class="text">Bonjour [prénom],
+
+Je suis [prénom], fondatrice de Nocéa, une petite marque française de rituels du sommeil qui se lance en janvier. J'ai adoré ta vidéo sur [sujet précis], surtout [détail].
+
+J'aimerais t'envoyer notre Coffret Rituel Nuit (masque en soie de mûrier, brume d'oreiller, infusion bio), sans aucune obligation de publier. Si tu l'aimes et que tu as envie d'en parler, je te propose un code personnel pour ta communauté et 15 % de commission sur chaque vente.
+
+Ça te dirait ? Si oui, il me faut juste ton adresse de livraison.
+
+Belle soirée,
+[prénom]</p></div>
+  <p class="meta">Rappel légal (loi influence de 2023) : toute collaboration doit être signalée « Publicité » ou « Collaboration commerciale », même pour un produit offert. Fais signer un contrat simple à chaque partenaire.</p>
+</section>
+
+<section id="seo">
+  <h2>SEO et Pinterest</h2>
+  <p class="lede">Un article par semaine sur le site (à ajouter : une section blog), chacun relié à un produit. Les mêmes visuels deviennent des épingles Pinterest, très fortes sur les recherches « routine » et « idée cadeau ».</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Article</th><th>Requête visée</th><th>Produit relié</th></tr></thead>
+    <tbody>
+      <tr><td>La routine du soir en 20 minutes pour mieux dormir</td><td>routine du soir sommeil</td><td>Coffret</td></tr>
+      <tr><td>Masque de sommeil en soie : comment choisir (momme, grade, forme)</td><td>masque de sommeil soie</td><td>Masque</td></tr>
+      <tr><td>Soie ou satin pour dormir : les vraies différences</td><td>taie soie ou satin</td><td>Taie (mars)</td></tr>
+      <tr><td>Quelle plante pour s'endormir ? Tilleul, verveine, mélisse comparés</td><td>tisane pour dormir</td><td>Infusion</td></tr>
+      <tr><td>Lampe réveil : est-ce que ça marche vraiment en hiver ?</td><td>lampe réveil avis</td><td>Lampe</td></tr>
+      <tr><td>Quel poids de couverture lestée choisir ?</td><td>poids couverture lestée</td><td>Couverture (mars)</td></tr>
+      <tr><td>20 idées cadeaux bien-être pour la Saint-Valentin</td><td>cadeau saint valentin bien être</td><td>Coffret</td></tr>
+      <tr><td>Bien dormir à l'hôtel et en voyage : la trousse idéale</td><td>dormir en voyage astuces</td><td>Masque + bouchons</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="kpi">
+  <h2>Indicateurs</h2>
+  <p class="lede">À relever chaque lundi. La page /admin du site affiche déjà le chiffre d'affaires, le panier moyen et le nombre d'abonnés.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Indicateur</th><th class="num">Objectif à 90 jours</th><th>Si en dessous</th></tr></thead>
+    <tbody>
+      <tr><td>Taux de conversion du site</td><td class="num">1,5–2,5 %</td><td>Revoir photos, fiches et preuve sociale (avis).</td></tr>
+      <tr><td>Panier moyen</td><td class="num">≥ 55 €</td><td>Pousser le coffret et les suggestions du panier.</td></tr>
+      <tr><td>Coût d'acquisition (Meta)</td><td class="num">≤ 25 €</td><td>Changer de visuels avant de changer de ciblage.</td></tr>
+      <tr><td>Inscrits e-mail</td><td class="num">1 500</td><td>Tester une autre offre dans la popup (échantillon de brume offert).</td></tr>
+      <tr><td>Taux de réachat à 60 jours</td><td class="num">≥ 15 %</td><td>Renforcer l'e-mail de réassort, tester un abonnement brume.</td></tr>
+      <tr><td>Avis publiés</td><td class="num">≥ 40</td><td>Relancer l'e-mail J+10, glisser une carte « ton avis compte » dans le colis.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="sources">
+  <h2>Sources</h2>
+  <ul class="sources">
+    <li><a href="https://china.org.ru/product/1600526547810" target="_blank" rel="noopener">Masque soie 22 momme, logo personnalisé, MOQ 100</a></li>
+    <li><a href="https://www.faire.com/product/p_gqn2y7d2mt" target="_blank" rel="noopener">Faire : masques soie 22 momme en gros</a></li>
+    <li><a href="https://www.alibaba.com/product-introduction/2022-CE-ROHS-Wake-Up-Light_60495089497.html" target="_blank" rel="noopener">Alibaba : lampe réveil CE/RoHS</a> · <a href="https://www.alibaba.com/product-introduction/Wake-Up-Light-Digital-Alarm-Clock_1600803103854.html" target="_blank" rel="noopener">modèle FM et sons</a> · <a href="https://www.globalsources.com/Smart-clock/Smart-1232316414p.htm" target="_blank" rel="noopener">Global Sources</a></li>
+    <li><a href="https://cosmetique-marque-blanche.fr/option-2" target="_blank" rel="noopener">Cosmétique Marque Blanche</a> · <a href="https://www.oomylab.com/marque-blanche/" target="_blank" rel="noopener">Oomylab</a> · <a href="https://www.holicosmetiques.com/creer-sa-marque-de-cosmetique/" target="_blank" rel="noopener">Holi</a> · <a href="https://www.remanence-brands.com/private-label" target="_blank" rel="noopener">Rémanence</a></li>
+    <li><a href="https://www.alibaba.com/product-introduction/CE-Certified-Silicone-Earplugs-with-Custom_1601032542357.html" target="_blank" rel="noopener">Bouchons silicone logo personnalisé</a> · <a href="https://www.faire.com/product/p_h759rbjapu" target="_blank" rel="noopener">Faire : bouchons en gros</a></li>
+    <li><a href="https://www.globalsources.com/category/weighted-blankets-manufacturer-supplier_43338/?pageNum=2" target="_blank" rel="noopener">Global Sources : fabricants de couvertures lestées</a> · <a href="https://www.kaufland.fr/product/507686542/" target="_blank" rel="noopener">Kaufland : prix d'entrée de gamme</a> · <a href="https://nl-be.trustpilot.com/review/lacouverturelestee.com" target="_blank" rel="noopener">La Couverture Lestée (Trustpilot)</a></li>
+    <li><a href="https://bigbuy.eu/en/dropshipping.html" target="_blank" rel="noopener">BigBuy : dropshipping européen</a></li>
+    <li><a href="https://www.sephora.fr/p/slipsilk---masque-de-sommeil-rembourrage-soie-418939.html" target="_blank" rel="noopener">Sephora : Slip, prix de référence concurrent</a> · <a href="https://lesangesontlapeaudouce.com/meilleur-masque-sommeil-soie/" target="_blank" rel="noopener">Comparatif masques soie</a></li>
+    <li><a href="https://www.health.harvard.edu/should-you-be-sleepmaxxing-to-boost-health-and-happiness-202503063090" target="_blank" rel="noopener">Harvard Health : sleepmaxxing</a> · <a href="https://www.healthline.com/health-news/sleepmaxxing-tiktok-trend" target="_blank" rel="noopener">Healthline : tendance TikTok</a></li>
+  </ul>
+</section>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.copy').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var text = btn.parentElement.querySelector('.text');
+    var done = function () { btn.textContent = 'Copié'; setTimeout(function () { btn.textContent = 'Copier'; }, 1600); };
+    var fallback = function () {
+      var r = document.createRange(); r.selectNodeContents(text);
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      btn.textContent = 'Sélectionné';
+    };
+    try {
+      navigator.clipboard.writeText(text.innerText).then(done, fallback);
+    } catch (e) { fallback(); }
+  });
+});
+</script>
