@@ -42,3 +42,9 @@ yarn-error.log*
 next-env.d.ts
 .claude/settings.local.json
 .vercel
+
+# données de l'outil carte-et-marges (jamais versionnées)
+/outils/carte-et-marges/data/*
+!/outils/carte-et-marges/data/.htaccess
+!/outils/carte-et-marges/data/index.html
+/outils/*.zip

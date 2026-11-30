@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Outil PHP autonome (hébergement OVH), hors de l'application Next.js
+    "outils/**",
   ]),
 ]);
 
