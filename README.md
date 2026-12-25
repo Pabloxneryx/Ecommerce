@@ -45,3 +45,7 @@ npm run dev
 ## Skills e-commerce
 
 Les 162 skills [nexscope-ai/eCommerce-Skills](https://github.com/nexscope-ai/eCommerce-Skills) (licence MIT) sont installés dans `.claude/skills/`. Exemples de demandes à Claude Code : « audite la conversion de ma fiche produit », « écris mes séquences d'e-mails de bienvenue », « construis mon plan PPC ».
+
+## Cimaise
+
+Le dossier [`cimaise/`](cimaise/README.md) contient une seconde application, indépendante : une plateforme de sites pour artistes visuels.
