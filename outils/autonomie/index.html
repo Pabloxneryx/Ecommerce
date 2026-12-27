@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carnet d'autonomie</title>
+<meta name="claude:search" content="Outil de préparation pour survivalistes : calcule combien de jours un foyer tient avec ses réserves d'eau, de nourriture, de gaz et d'énergie, et ce qui manque en premier. On y tient son stock avec dates limites, sa liste d'achats, son sac d'évacuation pesé, un calculateur de traitement de l'eau et un plan familial. Panneaux de randonnée noirs sur fond jaune. Autres noms : inventaire prepper, kit 72 heures.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" media="print" onload="this.media='all'">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15170f);--ink:light-dark(#14140f,#f4f2e6);--soft:light-dark(#5a584c,#b9b6a3);--line:light-dark(#d9d6c8,#3b3e30);--field:light-dark(#fff,#20231a);--tint:light-dark(#fff3bd,#2a2b18);--sign:light-dark(#ffcf0a,#edbd00);--red:light-dark(#c8181e,#ff7a70);--k:#14140f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,"Trebuchet MS",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}.in{max-width:1180px;margin:auto}
+.sign{background:var(--sign);color:var(--k);--ink:#14140f;--soft:#3d3810;--line:#14140f;--field:#ffe680;--red:#a80d12;color-scheme:light}
+.tint{background:var(--tint)}
+h1,h2,h3,p{margin:0}h1{font-size:17px;font-weight:800}h2{font-size:clamp(28px,4vw,38px);line-height:1.1;font-weight:800;margin-bottom:6px}h3{font-size:19px;margin-bottom:10px}
+p{max-width:68ch}.soft{color:var(--soft)}.small{font-size:14px}
+nav{display:flex;gap:4px 20px;flex-wrap:wrap}nav a{color:inherit;padding:10px 0;font-weight:600}
+.top{display:flex;justify-content:space-between;align-items:center;gap:4px 24px;flex-wrap:wrap}
+#big{font-size:clamp(38px,6.4vw,68px);line-height:1.05;font-weight:800;margin:clamp(16px,3vw,32px) 0 6px}
+#sub{font-size:19px}
+.arrows{position:relative;margin:26px 0 8px;display:grid;gap:10px}
+.lane{position:relative;height:58px;background:#14140f1f}
+.arrow{position:absolute;inset:0 auto 0 0;min-width:22px;background:var(--k);clip-path:polygon(0 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,0 100%)}
+.arrow.low{background:#a80d12}
+.lane b{position:absolute;left:0;top:0;height:100%;display:flex;align-items:center;gap:8px;padding-left:14px;white-space:nowrap;font-size:18px;color:#fff}
+.lane b.out{color:var(--k)}
+.goal{position:absolute;top:-6px;bottom:-6px;width:3px;background:#fff;outline:1px solid var(--k);z-index:1}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:22px}
+label{display:grid;gap:4px;font-size:15px;font-weight:600;align-content:end}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:4px;min-height:44px;padding:8px 10px;width:100%}
+textarea{min-height:92px;resize:vertical}
+button{width:auto;cursor:pointer;font-weight:600;padding-inline:16px}button.go{background:var(--k);color:#fff;border-color:var(--k)}
+:root[data-theme=dark] button.go{background:var(--sign);color:var(--k)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.go{background:var(--sign);color:var(--k)}}
+button.txt{border:0;background:none;text-decoration:underline;padding-inline:6px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;padding:10px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+form.add{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;align-items:end;margin:20px 0}
+form.add .wide{grid-column:span 2}
+ul{list-style:none;margin:0;padding:0}
+#list li{display:grid;grid-template-columns:minmax(0,1fr) 170px 152px auto;gap:6px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+#list li strong,#bag strong{display:block;overflow-wrap:anywhere}
+.qty{display:flex;align-items:center}.qty span{flex:1;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}.qty button{width:44px;padding:0;font-size:20px}
+.bad{color:var(--red);font-weight:800}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:clamp(24px,4vw,56px);margin-top:20px}
+#gaps li{padding:12px 0;border-top:1px solid var(--line)}#gaps b{font-size:24px;display:block;line-height:1.2}
+#bag{columns:2 340px;column-gap:48px;margin-top:16px}
+#bag li{break-inside:avoid;display:grid;grid-template-columns:minmax(0,1fr) 92px 44px;gap:8px;align-items:center;border-top:1px solid var(--line);padding:5px 0}
+.chk{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+input[type=checkbox]{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--red)}
+.num{font-size:clamp(40px,6vw,64px);font-weight:800;line-height:1}
+ol{margin:0;padding-left:1.3em}ol li{padding:5px 0 5px 4px}
+.tel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;margin:0;align-items:baseline}.tel dt{font-weight:800;font-size:26px}.tel dd{margin:0}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;margin:auto;max-width:460px;background:#14140f;color:#fff;padding:8px 8px 8px 16px;border-radius:4px;display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:9;border:1px solid #fff6}
+#toast button{background:none;color:#fff;border-color:#fff8}
+[hidden]{display:none!important}
+a{color:inherit}
+@media(max-width:680px){#list li{grid-template-columns:minmax(0,1fr) 152px}#list .act{justify-self:end}form.add .wide{grid-column:1/-1}}
+@media print{nav,form,button,details,.noprint,#toast{display:none!important}.band{padding:12px 0}}
+</style>
+</head>
+<body>
+<header class="band sign"><div class="in">
+  <div class="top"><h1>Carnet d'autonomie</h1><nav aria-label="Sections"><a href="#stock">Stock</a><a href="#achats">Achats</a><a href="#sac">Sac</a><a href="#eau">Eau</a><a href="#plan">Plan</a><a href="#sauvegarde">Sauvegarde</a></nav></div>
+  <p id="big" aria-live="polite"></p><p id="sub"></p>
+  <div class="arrows" id="arrows"></div>
+  <p class="small" id="goalnote"></p>
+  <div class="set">
+    <label>Adultes<input id="s-ad" type="number" min="0" max="99" inputmode="numeric"></label>
+    <label>Enfants<input id="s-en" type="number" min="0" max="99" inputmode="numeric"></label>
+    <label>Objectif (jours)<input id="s-goal" type="number" min="1" max="730" inputmode="numeric" list="goals"></label>
+    <datalist id="goals"><option value="3"><option value="10"><option value="30"><option value="90"></datalist>
+  </div>
+  <details><summary>Régler les besoins par jour</summary>
+    <div class="set" style="margin-top:4px">
+      <label>Boisson et cuisine (L/pers.)<input id="s-w" type="number" min="0" step="0.1" inputmode="decimal"></label>
+      <label>Hygiène (L/pers.)<input id="s-hy" type="number" min="0" step="0.1" inputmode="decimal"></label>
+      <label>kcal par adulte<input id="s-ka" type="number" min="0" step="50" inputmode="numeric"></label>
+      <label>kcal par enfant<input id="s-kk" type="number" min="0" step="50" inputmode="numeric"></label>
+      <label>Réchaud (min/foyer)<input id="s-fu" type="number" min="0" step="5" inputmode="numeric"></label>
+      <label>Électricité (Wh/foyer)<input id="s-wh" type="number" min="0" step="1" inputmode="numeric"></label>
+    </div>
+    <p class="small" style="margin-top:12px">Départ : 2 L par personne et par jour, soit les 6 L sur 3 jours du guide public « Tous responsables », et 2 200 kcal par adulte. L'hygiène n'est pas comptée. Augmentez l'eau en cas de chaleur, d'effort, de grossesse ou d'allaitement. Mettez 0 pour ignorer un besoin.</p>
+  </details>
+</div></header>
+<main>
+<section class="band" id="stock"><div class="in">
+  <h2>Le stock</h2>
+  <p class="soft" id="sample">Stock d'exemple pour montrer le fonctionnement. <button class="txt" id="clear" type="button">Vider et saisir le mien</button></p>
+  <form class="add" id="f">
+    <label class="wide">Partir d'un modèle<select id="f-pre"></select></label>
+    <label class="wide">Article<input id="f-n" required maxlength="80" autocomplete="off"></label>
+    <label>Type<select id="f-c"></select></label>
+    <label>Quantité<input id="f-q" type="number" min="0.1" step="any" required inputmode="decimal"></label>
+    <label id="f-vl"><span id="f-vt"></span><input id="f-v" type="number" min="0" step="any" inputmode="decimal"></label>
+    <label>Date limite<input id="f-e" type="date"></label>
+    <label>Rangement<input id="f-p" maxlength="60" autocomplete="off"></label>
+    <div class="row"><button class="go" id="f-ok">Ajouter</button><button type="button" id="f-x" hidden>Annuler</button></div>
+  </form>
+  <p class="soft small">Les valeurs des modèles sont des ordres de grandeur : corrigez-les d'après l'étiquette.</p>
+  <div class="row noprint" style="margin:22px 0 12px">
+    <label style="flex:1 1 180px">Chercher<input id="q" type="search"></label>
+    <label style="flex:1 1 150px">Afficher<select id="flt"></select></label>
+    <label style="flex:1 1 150px">Trier par<select id="srt"><option value="e">Date limite</option><option value="n">Nom</option><option value="c">Type</option></select></label>
+  </div>
+  <p id="alert" class="small" style="margin-bottom:8px"></p>
+  <ul id="list"></ul>
+</div></section>
+<section class="band tint" id="achats"><div class="in">
+  <h2 id="gt"></h2><p class="soft">Ce qui manque pour atteindre votre objectif, articles périmés déduits.</p>
+  <ul id="gaps" class="cols" style="gap:0 40px"></ul>
+  <button type="button" id="copy" style="margin-top:14px">Copier la liste</button>
+</div></section>
+<section class="band" id="sac"><div class="in">
+  <h2>Le sac d'évacuation</h2>
+  <p class="soft">Cochez ce qui est vraiment dans le sac et corrigez les poids, donnés à titre indicatif en grammes.</p>
+  <p style="margin-top:14px"><span class="num" id="bw"></span> <span id="bc"></span></p>
+  <ul id="bag"></ul>
+  <form class="row" id="bf" style="margin-top:16px"><label style="flex:2 1 180px">Ajouter un objet<input id="b-n" required maxlength="80" autocomplete="off"></label><label style="flex:1 1 100px">Poids (g)<input id="b-g" type="number" min="0" inputmode="numeric"></label><button style="align-self:end">Ajouter</button></form>
+</div></section>
+<section class="band tint" id="eau"><div class="in">
+  <h2>Rendre l'eau buvable</h2>
+  <p>Faire bouillir est la méthode la plus sûre contre les microbes. <strong>Aucune méthode ci-dessous n'élimine l'essence, les produits chimiques, les métaux lourds, le sel ou la radioactivité</strong> : si vous en suspectez, changez de source.</p>
+  <div class="cols">
+    <div><h3>Bouillir</h3><p><span class="num">1 min</span><br>à gros bouillons, ou <strong>3 min au-dessus de 1 000 m</strong>.</p>
+      <ol style="margin-top:12px"><li>Laissez décanter l'eau trouble, puis filtrez-la avec un linge propre ou un filtre à café.</li><li>Faites bouillir, puis laissez refroidir à couvert.</li><li>Conservez dans un récipient propre et fermé.</li></ol></div>
+    <div><h3>Javel, si vous ne pouvez pas bouillir</h3>
+      <div class="set" style="margin-top:0"><label>Volume (L)<input id="w-v" type="number" min="0.5" step="0.5" value="5" inputmode="decimal"></label>
+      <label>Chlore actif<select id="w-c"><option value="4">2,6 %</option><option value="2">5 à 9 %</option><option value="10">1 %</option></select></label>
+      <label>État de l'eau<select id="w-t"><option value="1">Claire</option><option value="2">Trouble ou très froide</option></select></label></div>
+      <p style="margin-top:16px" aria-live="polite"><span class="num" id="w-r"></span><br><span id="w-m"></span></p>
+      <ol style="margin-top:12px"><li>Javel simple uniquement : ni parfum, ni détergent, moins d'un an.</li><li>Filtrez d'abord l'eau trouble. Mélangez et attendez <strong>30 minutes</strong>.</li><li>L'eau doit sentir légèrement le chlore. Sinon, remettez la même dose et attendez 15 minutes.</li></ol>
+      <p class="small soft" style="margin-top:10px">La Javel agit mal sur certains parasites (Giardia, Cryptosporidium). Doses à 1 % et 5 à 9 % : CDC. Celle à 2,6 % est calculée à partir de ces doses ; la notice du produit prime.</p></div>
+  </div>
+  <p class="small" style="margin-top:20px">Sources : <a href="https://www.cdc.gov/water-emergency/about/index.html">CDC</a>, <a href="https://www.epa.gov/ground-water-and-drinking-water/emergency-disinfection-drinking-water">EPA</a>.</p>
+</div></section>
+<section class="band" id="plan"><div class="in">
+  <h2>Le plan du foyer</h2><p class="soft">À remplir ensemble, puis à recopier sur papier dans chaque sac.</p>
+  <div class="cols"><div style="display:grid;gap:14px" id="pf"></div>
+  <div><h3>Numéros d'urgence en France</h3><dl class="tel"><dt>112</dt><dd>Urgences, dans toute l'Union européenne</dd><dt>15</dt><dd>SAMU</dd><dt>18</dt><dd>Pompiers</dd><dt>17</dt><dd>Police, gendarmerie</dd><dt>114</dt><dd>Par SMS, si vous êtes sourd, malentendant ou ne pouvez pas parler</dd><dt>196</dt><dd>Secours en mer</dd></dl>
+  <h3 style="margin-top:26px">Risque à ne pas oublier</h3><p>N'utilisez jamais un réchaud, un barbecue ou un groupe électrogène à l'intérieur pour vous chauffer : le monoxyde de carbone est inodore et tue.</p></div></div>
+</div></section>
+<section class="band sign" id="sauvegarde"><div class="in">
+  <h2>Garder une copie</h2><p id="where"></p>
+  <div class="row" style="margin-top:14px"><button type="button" class="go" id="exp">Exporter</button><button type="button" id="cpj">Copier la sauvegarde</button><label class="row" style="flex:1 1 260px">Restaurer un fichier<input id="imp" type="file" accept=".json,application/json"></label></div>
+  <details><summary>Restaurer depuis un texte copié</summary><textarea id="imt" aria-label="Texte de la sauvegarde"></textarea><button type="button" id="imb" style="margin-top:8px">Restaurer ce texte</button></details>
+</div></section>
+</main>
+<div id="toast" role="status" hidden><span id="tt"></span><button type="button" id="tu">Annuler</button></div>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='autonomie-v1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const nf=(n,d=0)=>n.toLocaleString('fr-FR',{maximumFractionDigits:d});
+const pl=(n,s)=>nf(n,1)+' '+s+(n>=2?'s':'');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const CATS={eau:{t:'Eau',u:'L',f:'Litres par unité'},food:{t:'Nourriture',u:'kcal',f:'kcal par unité'},fuel:{t:'Cuisson',u:'min',f:'Minutes de feu par unité'},wh:{t:'Électricité',u:'Wh',f:'Wh par unité'},misc:{t:'Autre',u:'',f:''}};
+const RES=['eau','food','fuel','wh'];
+const MISS={eau:"L'eau manque",food:'La nourriture manque',fuel:'Le feu pour cuisiner manque',wh:"L'électricité manque"};
+const PRE=[['Pack de 6 × 1,5 L','eau',9],['Jerrican 20 L','eau',20],['Riz 1 kg','food',3500],['Pâtes 1 kg','food',3500],['Lentilles sèches 1 kg','food',3300],["Flocons d'avoine 500 g",'food',1850],['Huile 1 L','food',8100],['Miel 500 g','food',1600],['Conserve de plat cuisiné 840 g','food',900],['Sardines à l’huile 125 g','food',250],['Beurre de cacahuète 350 g','food',2100],['Cartouche de gaz 230 g','fuel',90],['Batterie externe 20 000 mAh','wh',74],['Station électrique 500 Wh','wh',500],['Trousse de secours','misc',0],['Médicaments','misc',0]];
+const BAG=[['Eau, 2 L',2000],['Pastilles de désinfection de l’eau',20],['Nourriture prête à manger',900],['Trousse de premiers secours',400],['Médicaments et ordonnances',150],['Lampe frontale et piles',120],['Radio à piles',250],['Batterie externe et câble',380],['Couteau multifonction',150],['Briquet ou allumettes',30],['Vêtements chauds et de pluie',1300],['Couverture de survie',60],['Sac de couchage',1200],['Hygiène et papier toilette',300],['Copies des papiers, pochette étanche',100],['Argent liquide',30],['Double des clés',60],['Sifflet',15],['Lunettes de secours',50],['Carte papier de la région',90]];
+const PLAN=[['meet','Point de rendez-vous près de la maison'],['far','Point de repli hors du quartier'],['who','Contact hors de la région, avec son numéro'],['cut','Où couper l’eau, le gaz et l’électricité'],['med','Traitements, allergies, besoins particuliers']];
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const plus=n=>{const d=today();d.setDate(d.getDate()+n);return iso(d)};
+const left=e=>{if(!e)return Infinity;const[y,m,d]=e.split('-').map(Number);return Math.round((new Date(y,m-1,d)-today())/864e5)};
+const fresh=()=>({v:1,t:0,sample:true,set:{ad:2,en:1,goal:10,w:2,hy:0,ka:2200,kk:1600,fu:30,wh:15},
+ items:[['Pack de 6 × 1,5 L','eau',3,9,400,'Cave'],['Riz 1 kg','food',4,3500,500,'Cellier'],['Lentilles sèches 1 kg','food',2,3300,310,'Cellier'],['Conserve de plat cuisiné 840 g','food',8,900,45,'Cellier'],['Sardines à l’huile 125 g','food',6,250,-12,'Cuisine'],['Huile 1 L','food',1,8100,220,'Cuisine'],['Cartouche de gaz 230 g','fuel',4,90,null,'Garage'],['Batterie externe 20 000 mAh','wh',2,74,null,'Bureau'],['Trousse de secours','misc',1,0,150,'Entrée']].map((a,i)=>({id:'x'+i,n:a[0],c:a[1],q:a[2],v:a[3],e:a[4]===null?'':plus(a[4]),p:a[5]})),
+ bag:BAG.map((b,i)=>({id:'b'+i,n:b[0],g:b[1],on:false})),plan:{}});
+// N'accepte que des valeurs attendues : une sauvegarde peut venir de n'importe où.
+const num=(x,d,max=1e7)=>{const n=Number(x);return x!==''&&x!==null&&isFinite(n)&&n>=0?Math.min(n,max):d};
+const clean=o=>{
+ if(!o||typeof o!=='object'||!Array.isArray(o.items)||!Array.isArray(o.bag))throw Error('format');
+ const f=fresh(),s={v:1,t:num(o.t,0,Infinity),sample:!!o.sample,set:{},plan:{}};
+ for(const k in f.set)s.set[k]=num(o.set?.[k],f.set[k]);s.set.goal=Math.min(730,Math.max(1,s.set.goal));
+ const str=(x,n)=>String(x??'').slice(0,n),seen=new Set(),id=x=>{let i=/^[\w-]{1,40}$/.test(x)?x:uid();if(seen.has(i))i=uid();seen.add(i);return i};
+ s.items=o.items.filter(Boolean).map(i=>({id:id(i.id),n:str(i.n,80),c:Object.hasOwn(CATS,i.c)?i.c:'misc',q:num(i.q,0),v:num(i.v,0),e:/^\d{4}-\d\d-\d\d$/.test(i.e)?i.e:'',p:str(i.p,60)}));
+ s.bag=o.bag.filter(Boolean).map(i=>({id:id(i.id),n:str(i.n,80),g:num(i.g,0),on:!!i.on}));
+ for(const[k]of PLAN)s.plan[k]=str(o.plan?.[k],600);
+ return s};
+const compute=S=>{
+ const s=S.set,p=s.ad+s.en,need={eau:p*(s.w+s.hy),food:s.ad*s.ka+s.en*s.kk,fuel:s.fu,wh:s.wh};
+ return RES.map(c=>{const have=S.items.filter(i=>i.c===c&&left(i.e)>=0).reduce((a,i)=>a+i.q*i.v,0);
+  return{c,have,need:need[c],days:need[c]>0?have/need[c]:Infinity,gap:Math.max(0,need[c]*s.goal-have)}}).filter(r=>r.need>0)};
+let S=fresh(),edit=null,push=()=>{},undo=null,tm;
+const draw=fn=>{const a=document.activeElement?.id;fn();if(a&&document.activeElement?.id!==a)$(a)?.focus()};
+const dayTxt=d=>d>=10?Math.floor(d):Math.floor(d*10)/10;
+
+function hero(){
+ const r=compute(S),g=S.set.goal;
+ if(!r.length){$('big').textContent='Aucun besoin défini';$('sub').textContent='Indiquez au moins une personne.';$('arrows').innerHTML='';$('goalnote').textContent='';return}
+ const m=r.reduce((a,b)=>b.days<a.days?b:a),d=dayTxt(m.days);
+ $('big').textContent=m.days>=g?`Objectif tenu : ${pl(d,'jour')}`:`${pl(d,'jour')} d'autonomie`;
+ $('sub').textContent=m.days>=g?`${MISS[m.c]} en premier, après l'objectif de ${pl(g,'jour')}.`:`${MISS[m.c]} en premier. Objectif : ${pl(g,'jour')}.`;
+ const max=Math.max(g*1.25,Math.min(g*2,...[Math.max(...r.map(x=>x.days))]));
+ $('arrows').innerHTML=r.map(x=>{const w=Math.min(100,x.days/max*100),t=`${CATS[x.c].t} <span>${pl(dayTxt(x.days),'jour')}</span>`,cl=x.days<g?'arrow low':'arrow';
+  // Texte noir sur la piste, blanc là où la flèche passe dessous.
+  return`<div class="lane"><b class="out">${t}</b><div class="${cl}" style="width:${w}%"><b>${t}</b></div></div>`}).join('')+`<i class="goal" style="left:${g/max*100}%"></i>`;
+ $('goalnote').textContent=`Trait blanc : objectif de ${pl(g,'jour')}. En rouge : réserve insuffisante.`}
+function list(){
+ const q=$('q').value.toLowerCase(),f=$('flt').value,k=$('srt').value;
+ const it=S.items.filter(i=>(!f||(f==='soon'?left(i.e)<=60:i.c===f))&&(i.n+' '+i.p).toLowerCase().includes(q))
+  .sort((a,b)=>(k==='e'?(a.e||'9').localeCompare(b.e||'9'):k==='c'?a.c.localeCompare(b.c):0)||a.n.localeCompare(b.n,'fr'));
+ $('sample').hidden=!S.sample;
+ const ex=S.items.filter(i=>left(i.e)<0).length,so=S.items.filter(i=>left(i.e)>=0&&left(i.e)<=60).length;
+ $('alert').innerHTML=[ex&&`<span class="bad">${ex} périmé${ex>1?'s':''}, non compté${ex>1?'s':''} dans l'autonomie</span>`,so&&`${so} à consommer et remplacer sous 60 jours`].filter(Boolean).join(' · ');
+ $('list').innerHTML=it.map(i=>{const l=left(i.e),c=CATS[i.c];
+  const e=!i.e?'<span class="soft">Sans date</span>':l<0?`<span class="bad">Périmé depuis ${-l} j</span>`:l<=60?`<span class="bad">${l?`Dans ${l} j`:"Aujourd'hui"}</span>`:esc(i.e.split('-').reverse().join('/'));
+  return`<li><div><strong>${esc(i.n)}</strong><span class="soft small">${[c.t,c.u&&nf(i.q*i.v,1)+' '+c.u,esc(i.p)].filter(Boolean).join(' · ')}</span></div><div class="small">${e}</div>
+  <div class="qty"><button type="button" id="m-${i.id}" data-a="dec" data-i="${i.id}" aria-label="Retirer un : ${esc(i.n)}">−</button><span>${nf(i.q,2)}</span><button type="button" id="p-${i.id}" data-a="inc" data-i="${i.id}" aria-label="Ajouter un : ${esc(i.n)}">+</button></div>
+  <div class="act"><button type="button" class="txt" id="e-${i.id}" data-a="edit" data-i="${i.id}">Modifier</button><button type="button" class="txt" data-a="del" data-i="${i.id}">Supprimer</button></div></li>`}).join('')||`<li class="soft" style="display:block">${S.items.length?'Aucun article ne correspond.':'Rien en stock. Ajoutez votre premier article ci-dessus, en commençant par l’eau.'}</li>`}
+const EQ={eau:[9,'pack de 6 × 1,5 L','packs de 6 × 1,5 L'],food:[3500,'kg de riz ou de pâtes, à varier','kg de riz ou de pâtes, à varier'],fuel:[90,'cartouche de 230 g','cartouches de 230 g'],wh:[74,'batterie de 20 000 mAh, ou un panneau solaire','batteries de 20 000 mAh, ou un panneau solaire']};
+const gapRows=()=>compute(S).filter(r=>r.gap>0).map(r=>{const[u,a,b]=EQ[r.c],n=Math.ceil(r.gap/u-1e-9);return{t:CATS[r.c].t,g:nf(Math.ceil(r.gap))+' '+CATS[r.c].u,e:`environ ${nf(n)} ${n>1?b:a}`}});
+function gaps(){const g=gapRows(),j=pl(S.set.goal,'jour');
+ $('gt').textContent=g.length?`À acheter pour tenir ${j}`:`Rien à acheter pour tenir ${j}`;$('copy').hidden=!g.length;
+ $('gaps').innerHTML=g.map(x=>`<li>${x.t}<b>${x.g}</b><span class="soft">${x.e}</span></li>`).join('')}
+function bag(){$('bag').innerHTML=S.bag.map(b=>`<li><label class="chk"><input type="checkbox" id="c-${b.id}" data-i="${b.id}" ${b.on?'checked':''}><strong>${esc(b.n)}</strong></label><input type="number" min="0" id="g-${b.id}" data-i="${b.id}" value="${b.g}" aria-label="Poids en grammes : ${esc(b.n)}"><button type="button" class="txt" data-i="${b.id}" aria-label="Supprimer : ${esc(b.n)}">×</button></li>`).join('');bagSum()}
+function bagSum(){const o=S.bag.filter(b=>b.on);$('bw').textContent=nf(o.reduce((a,b)=>a+b.g,0)/1000,1)+' kg';$('bc').textContent=`dans le sac, ${o.length} sur ${S.bag.length} prêts`}
+function fields(){for(const k in S.set)$('s-'+k).value=S.set[k];for(const[k]of PLAN)$('pl-'+k).value=S.plan[k]||''}
+const render=()=>draw(()=>{hero();list();gaps()});
+const all=()=>{fields();bag();render()};
+const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch{return false}};
+function save(){S.t=Date.now();if(!local())$('where').textContent='Ce navigateur bloque l’enregistrement : exportez avant de fermer la page.';push()}
+function toast(t,u){$('tt').textContent=t;undo=u||null;$('tu').hidden=!u;$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,7000)}
+const snap=()=>JSON.stringify(S),back=j=>()=>{S=JSON.parse(j);save();all()};
+
+$('pf').innerHTML=PLAN.map(([k,t])=>`<label>${t}<textarea id="pl-${k}" maxlength="600"></textarea></label>`).join('');
+$('f-pre').innerHTML='<option value="">Saisie libre</option>'+PRE.map((p,i)=>`<option value="${i}">${p[0]}</option>`).join('');
+$('f-c').innerHTML=Object.entries(CATS).map(([k,c])=>`<option value="${k}">${c.t}</option>`).join('');
+$('flt').innerHTML='<option value="">Tout</option><option value="soon">À remplacer</option>'+$('f-c').innerHTML;
+const unit=()=>{const c=$('f-c').value;$('f-vl').hidden=c==='misc';$('f-vt').textContent=CATS[c].f;$('f-v').required=c!=='misc'};
+const reset=()=>{edit=null;$('f').reset();$('f-q').value=1;$('f-ok').textContent='Ajouter';$('f-x').hidden=true;unit()};
+$('f-pre').onchange=e=>{const p=PRE[e.target.value];if(p){$('f-n').value=p[0];$('f-c').value=p[1];$('f-v').value=p[2];unit()}};
+$('f-c').onchange=unit;$('f-x').onclick=reset;
+$('f').onsubmit=e=>{e.preventDefault();const o={n:$('f-n').value.trim(),c:$('f-c').value,q:num($('f-q').value,1),v:$('f-c').value==='misc'?0:num($('f-v').value,0),e:$('f-e').value,p:$('f-p').value.trim()};
+ if(!o.n)return;const x=S.items.find(i=>i.id===edit);if(x)Object.assign(x,o);else S.items.push({id:uid(),...o});
+ save();reset();render();toast(x?'Article modifié.':'Article ajouté.')};
+$('list').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const x=S.items.find(i=>i.id===b.dataset.i),a=b.dataset.a,j=snap();if(!x)return;
+ if(a==='edit'){edit=x.id;$('f-pre').value='';for(const k of['n','c','q','v','e','p'])$('f-'+k).value=x[k];unit();$('f-ok').textContent='Enregistrer';$('f-x').hidden=false;$('f').scrollIntoView({block:'center'});$('f-n').focus({preventScroll:true});return}
+ if(a==='inc')x.q=Math.round((x.q+1)*100)/100;
+ if(a==='dec')x.q=Math.max(0,Math.round((x.q-1)*100)/100);
+ if(a==='del'){S.items=S.items.filter(i=>i!==x);if(edit===x.id)reset();toast('Article supprimé.',back(j))}
+ save();render()};
+for(const i of['q','flt','srt'])$(i).addEventListener('input',()=>draw(list));
+for(const k in S.set){$('s-'+k).oninput=e=>{const n=num(e.target.value,null);if(n===null||(k==='goal'&&(n<1||n>730)))return;S.set[k]=n;save();render()};$('s-'+k).onblur=e=>e.target.value=S.set[k]}
+for(const[k]of PLAN)$('pl-'+k).oninput=e=>{S.plan[k]=e.target.value;save()};
+$('clear').onclick=()=>{const j=snap();S.items=[];S.sample=false;save();render();toast('Exemple effacé.',back(j))};
+$('bag').addEventListener('input',e=>{const x=S.bag.find(b=>b.id===e.target.dataset.i);if(!x)return;if(e.target.type==='checkbox')x.on=e.target.checked;else x.g=num(e.target.value,0);save();bagSum()});
+$('bag').onclick=e=>{const b=e.target.closest('button');if(!b)return;const j=snap();S.bag=S.bag.filter(x=>x.id!==b.dataset.i);save();bag();toast('Objet retiré.',back(j))};
+$('bf').onsubmit=e=>{e.preventDefault();const n=$('b-n').value.trim();if(!n)return;S.bag.push({id:uid(),n,g:num($('b-g').value,0),on:true});save();bag();e.target.reset()};
+const dose=()=>{const v=num($('w-v').value,0),d=Math.round(v*$('w-c').value*$('w-t').value);$('w-r').textContent=v?pl(d,'goutte'):'–';$('w-m').textContent=v?`soit ${nf(d*.05,2)} mL pour ${nf(v,1)} L`:'Indiquez un volume.'};
+for(const i of['w-v','w-c','w-t'])$(i).addEventListener('input',dose);
+const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch{$('imt').value=t;$('imt').closest('details').open=true;$('imt').scrollIntoView({block:'center'});$('imt').select();toast('Copie bloquée : le texte est sélectionné dans la page.')}};
+$('copy').onclick=()=>copy(gapRows().map(x=>`- ${x.t} : ${x.g} (${x.e})`).join('\n'),'Liste copiée.');
+$('cpj').onclick=()=>copy(snap(),'Sauvegarde copiée.');
+$('tu').onclick=()=>{undo?.();$('toast').hidden=true};
+const restore=t=>{const j=snap();try{S=clean(JSON.parse(t));save();reset();all();toast('Sauvegarde restaurée.',back(j))}catch{S=JSON.parse(j);toast('Ce contenu n’est pas une sauvegarde valide. Rien n’a changé.')}};
+$('imp').onchange=async e=>{const f=e.target.files[0];if(f)restore(await f.text());e.target.value=''};
+$('imb').onclick=()=>restore($('imt').value);
+const inClaude=!!self.claude?.use,fname=()=>`autonomie-${iso(new Date())}.json`;
+$('exp').hidden=inClaude;
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([snap()],{type:'application/json'}));a.download=fname();a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+$('where').textContent='Vos données restent dans ce navigateur, sur cet appareil. Effacer l’historique peut les supprimer : exportez une copie après chaque gros changement.';
+
+// Version en ligne : copie privée liée au compte. Le fichier local n'exécute rien de tout ceci.
+async function online(){
+ const dl=await claude.use('downloads');
+ if(dl){$('exp').hidden=false;$('exp').onclick=async()=>{try{await dl.save({filename:fname(),data:snap()})}catch{toast('Export annulé ou refusé. Utilisez « Copier la sauvegarde ».')}}}
+ const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;
+ const id=await user.id();if(!id)return;
+ const ref=db.doc('data/users/'+id+'/carnet');
+ const s=await ref.get();if(s.metadata?.fromCache)return;
+ if(s.exists){const r=clean(JSON.parse(s.data().json));if(r.t>S.t){S=r;local();all()}}
+ let busy=false,again=false,wait;
+ const send=async()=>{if(busy){again=true;return}busy=true;try{await ref.set({json:snap(),t:S.t})}catch{$('where').textContent='La copie en ligne a échoué. Vos données sont dans ce navigateur : exportez une copie.'}busy=false;if(again){again=false;send()}};
+ push=()=>{clearTimeout(wait);wait=setTimeout(send,800)};
+ if(S.t&&(!s.exists||S.t>s.data().t))push();
+ $('where').textContent='Vos données sont enregistrées en privé dans votre compte et dans ce navigateur. Sans réseau, seule une copie exportée ou la version fichier reste accessible.'}
+
+try{const j=localStorage.getItem(KEY);if(j)S=clean(JSON.parse(j))}catch{}
+reset();all();dose();
+const FD=['f-pre','f-n','f-c','f-q','f-v','f-e','f-p'],hot=self.claude?.hot;
+hot?.snapshot?.(()=>({S,edit,f:FD.map(i=>$(i).value)}));
+hot?.ready?.(d=>{if(!d?.S)return;try{const r=clean(d.S);if(r.t>=S.t)S=r}catch{}all();edit=d.edit;d.f?.forEach((v,i)=>$(FD[i]).value=v);unit();if(edit){$('f-ok').textContent='Enregistrer';$('f-x').hidden=false}});
+if(inClaude)online().catch(()=>{});
+}
+</script>
+</body>
+</html>
