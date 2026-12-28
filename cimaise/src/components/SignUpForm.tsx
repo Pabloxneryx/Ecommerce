@@ -12,7 +12,7 @@ export function SignUpForm({ address, code }: { address: string; code: string })
   return (
     <Form action={signUp}>
       <Field label="Code d'invitation" name="code" required maxLength={40} defaultValue={code} autoCapitalize="none" autoComplete="off" spellCheck={false} hint="Il se trouve dans l'invitation envoyée par l'association." />
-      <Field label="Nom d'artiste" name="name" required maxLength={80} autoComplete="name" onChange={(e) => { if (!touched) setSlug(slugify(e.target.value)); }} />
+      <Field label="Nom d'artiste" name="name" required maxLength={80} autoComplete="name" onChange={(e) => { if (!touched) setSlug(slugify(e.target.value).replaceAll("-", "")); }} />
       <Field label="Adresse du site" name="slug" required maxLength={40} value={slug} autoCapitalize="none" spellCheck={false} hint={address.replace("*", slug || "votre-nom")} onChange={(e) => { setTouched(true); setSlug(e.target.value.toLowerCase()); }} />
       <Field as="select" label="Discipline principale" name="discipline" required defaultValue=""><option value="" disabled>Choisir</option>{DISCIPLINES.map((d) => <option key={d}>{d}</option>)}</Field>
       <Field label="E-mail" name="email" type="email" required autoComplete="email" />

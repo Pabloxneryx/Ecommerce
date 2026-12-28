@@ -53,7 +53,7 @@ export const has = <T extends object>(o: T, k: unknown): k is keyof T => typeof 
 export function slugify(s: string) {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").replace(/æ/gi, "ae").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
 }
-const RESERVED = new Set(["www", "api", "admin", "app", "mail", "smtp", "ftp", "blog", "aide", "support", "contact", "cimaise", "espace", "connexion", "inscription", "moderation", "static", "assets", "cdn", "statut", "status"]);
+const RESERVED = new Set(["www", "api", "admin", "app", "mail", "smtp", "ftp", "blog", "aide", "support", "contact", "cimaise", "espace", "connexion", "inscription", "moderation", "artistes", "oeuvres", "galerie", "association", "adherents", "adhesion", "boutique", "test", "webmail", "imap", "pop", "pop3", "autoconfig", "autodiscover", "static", "assets", "cdn", "statut", "status"]);
 export function slugError(s: string) {
   if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(s)) return "3 à 40 caractères : lettres sans accent, chiffres et tirets.";
   if (RESERVED.has(s)) return "Cette adresse est réservée.";

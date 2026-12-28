@@ -40,7 +40,13 @@ Un site est masqué 30 jours après la fin de cotisation, sans rien effacer (fon
 ## Mise en ligne
 
 - **Vercel** : nouveau projet avec `cimaise` comme *Root Directory*, et les variables de `.env.example`. Avec Neon, prenez l'adresse *pooled*.
-- **Sous-domaines** (`lea.exemple.fr`) : ajoutez le domaine générique `*.exemple.fr` et renseignez `ROOT_DOMAIN=exemple.fr`. Sans cette variable, les sites sont en `/a/lea`.
+- **Adresses des artistes** (`leamartin.atelierdesbeauxarts.fr`), sans déplacer le site ni les e-mails de l'association :
+  1. `APP_URL=https://artistes.atelierdesbeauxarts.fr` et `ROOT_DOMAIN=atelierdesbeauxarts.fr`.
+  2. Dans Vercel, ajoutez `artistes.atelierdesbeauxarts.fr` et `*.atelierdesbeauxarts.fr`, surtout pas `www` ni le domaine nu.
+  3. Chez OVH, ajoutez les enregistrements que Vercel affiche : un `CNAME` pour `*`, et la délégation `NS` de `_acme-challenge` pour le certificat ([documentation](https://vercel.com/docs/domains/working-with-domains/add-a-domain)). Ne changez pas les serveurs DNS du domaine : les e-mails en dépendent.
+  4. Tout sous-domaine déjà utilisé par l'association doit figurer dans la liste `RESERVED` de `src/lib/options.ts`.
+
+  Sans `ROOT_DOMAIN`, les sites sont en `/a/leamartin`.
 - **E-mails** : sans `RESEND_API_KEY`, ni lien de mot de passe oublié ni alerte de message ne partent en production. Les messages restent lisibles dans l'espace artiste.
 - **Avant l'ouverture** : complétez et faites relire les pages légales, puis retirez `NOINDEX`.
 

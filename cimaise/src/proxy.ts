@@ -8,7 +8,9 @@ export function proxy(request: NextRequest) {
   headers.delete("x-cimaise-sub");
 
   const sub = root && host.endsWith(`.${root}`) ? host.slice(0, -root.length - 1) : "";
-  if (!sub || sub === "www") return NextResponse.next({ request: { headers } });
+  // La plateforme peut elle-même être sur un sous-domaine (artistes.exemple.fr).
+  const isPlatform = host === URL.parse(process.env.APP_URL ?? "")?.host;
+  if (!sub || sub === "www" || isPlatform) return NextResponse.next({ request: { headers } });
 
   headers.set("x-cimaise-sub", "1");
   const url = request.nextUrl.clone();
