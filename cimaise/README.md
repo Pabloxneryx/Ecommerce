@@ -16,7 +16,15 @@ npm run db:demo              # facultatif : trois artistes fictifs, à éviter e
 npm run dev
 ```
 
-`npm run admin -- adresse@exemple.fr` donne à un compte existant l'accès à `/moderation`.
+## Accès réservé aux adhérents
+
+Le service est gratuit pour les adhérents de l'association (`association` dans `src/lib/config.ts`) à jour de cotisation. La cotisation se paie hors de la plateforme.
+
+1. `npm run admin -- adresse@exemple.fr` affiche une invitation. Inscrivez-vous avec cette adresse, puis relancez la commande : le compte accède à `/adherents` et `/moderation`.
+2. Dans `/adherents`, collez la liste (nom ; e-mail) avec la date de fin de cotisation, puis envoyez à chacun son invitation. Elle ne sert qu'une fois.
+3. Pour renouveler, collez de nouveau la liste avec la nouvelle date.
+
+Un site est masqué 30 jours après la fin de cotisation, sans rien effacer (fonction `covered` dans `scripts/schema.sql`).
 
 ## Repères
 

@@ -21,7 +21,7 @@ export async function sendMessage(_: FormState, f: FormData): Promise<FormState>
     `with m as (
        insert into messages (user_id, artwork_id, name, email, body)
        select s.user_id, (select id from artworks where id = $2 and user_id = s.user_id and visible), $3, $4, $5
-       from sites s where s.slug = $1 and s.published and not s.suspended returning user_id)
+       from sites s where s.slug = $1 and s.published and not s.suspended and member_active(s.user_id) returning user_id)
      select u.email from m join users u on u.id = m.user_id`,
     [r.raw("slug"), Math.min(Number(r.raw("work")) || 0, 2147483647), name, email, body]);
   if (!to) return { error: "Ce site n'est pas en ligne : le message n'a pas été envoyé." };

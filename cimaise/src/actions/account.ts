@@ -21,6 +21,7 @@ export async function signUp(_: FormState, f: FormData): Promise<FormState> {
   const slug = r.raw("slug").toLowerCase();
   const discipline = r.raw("discipline");
   const email = r.email();
+  const code = r.raw("code");
   const pwd = password(r, f);
   const bad = slugError(slug);
   if (bad) r.errors.slug = bad;
@@ -30,15 +31,22 @@ export async function signUp(_: FormState, f: FormData): Promise<FormState> {
   if (failed) return failed;
   if (!(await allow(`signup:${await clientKey()}`, 10, 60))) return SLOW_DOWN;
 
+  const badCode = { error: "Vérifiez les champs signalés.", fields: { code: "Code inconnu, déjà utilisé, ou cotisation expirée." } };
+  const [member] = await q("select 1 from members where code = $1 and user_id is null and covered(paid_until)", [code]);
+  if (!member) return badCode;
+
   const hash = await hashPassword(pwd);
   let id = "";
   try {
     id = await tx(async (c) => {
       const u = (await c.query("insert into users (email, password_hash) values ($1, $2) returning id", [email, hash])).rows[0].id;
       await c.query("insert into sites (user_id, slug, name, discipline) values ($1, $2, $3, $4)", [u, slug, name, discipline]);
+      const { rowCount } = await c.query("update members set user_id = $2 where code = $1 and user_id is null and covered(paid_until)", [code, u]);
+      if (!rowCount) throw new Error("CODE");
       return u;
     });
   } catch (e) {
+    if ((e as Error).message === "CODE") return badCode;
     const c = uniqueViolation(e);
     if (c === "sites_slug_key") return { error: "Vérifiez les champs signalés.", fields: { slug: "Cette adresse est déjà prise." } };
     if (c === "users_email_key") return { error: "Vérifiez les champs signalés.", fields: { email: "Un compte existe déjà avec cette adresse." } };

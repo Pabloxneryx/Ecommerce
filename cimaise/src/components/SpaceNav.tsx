@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 export function SpaceNav({ unread, admin }: { unread: number; admin: boolean }) {
   const path = usePathname();
-  const items = [["/espace", "Œuvres"], ["/espace/site", "Apparence et textes"], ["/espace/parcours", "Expositions"], ["/espace/messages", "Messages"], ["/espace/compte", "Compte"], ...(admin ? [["/moderation", "Modération"]] : [])];
+  const items = [["/espace", "Œuvres"], ["/espace/site", "Apparence et textes"], ["/espace/parcours", "Expositions"], ["/espace/messages", "Messages"], ["/espace/compte", "Compte"], ...(admin ? [["/adherents", "Adhérents"], ["/moderation", "Modération"]] : [])];
   return (
     <nav aria-label="Mon espace">
       {items.map(([href, label]) => (

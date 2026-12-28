@@ -112,3 +112,21 @@ create table if not exists rate_limits (
   count integer not null,
   reset_at timestamptz not null
 );
+
+-- Adhérents de l'association : seule une cotisation à jour donne droit à un site en ligne.
+create table if not exists members (
+  id serial primary key,
+  name text not null,
+  email text not null constraint members_email_key unique,
+  paid_until date not null,
+  code text not null unique,
+  user_id uuid unique references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+-- 30 jours de délai après la fin de cotisation, le temps de renouveler.
+create or replace function covered(paid_until date) returns boolean language sql stable
+  as $$ select paid_until + 30 >= (now() at time zone 'Europe/Paris')::date $$;
+
+create or replace function member_active(uid uuid) returns boolean language sql stable
+  as $$ select exists (select 1 from users where id = uid and is_admin) or exists (select 1 from members m where m.user_id = uid and covered(m.paid_until)) $$;

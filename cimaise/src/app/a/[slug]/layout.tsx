@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: LayoutProps<"/a/[slug]">): Pr
     title: { default: `${site.name}, ${site.discipline.toLowerCase()}`, template: `%s · ${site.name}` },
     description,
     openGraph: { siteName: site.name, locale: "fr_FR", type: "website", description },
-    ...(site.published && !site.suspended ? {} : { robots: { index: false, follow: false } }),
+    ...(site.published && !site.suspended && site.active ? {} : { robots: { index: false, follow: false } }),
   };
 }
 
@@ -21,9 +21,9 @@ export default async function Layout({ children, params }: LayoutProps<"/a/[slug
   const { site, base } = await loadSite((await params).slug);
   return (
     <>
-      {(!site.published || site.suspended) && (
+      {(!site.published || site.suspended || !site.active) && (
         <p className="draft-bar">
-          {site.suspended ? "Ce site est suspendu par la modération." : "Brouillon : vous seul pouvez voir cette page."} <Link href="/espace">Retour à mon espace</Link>
+          {site.suspended ? "Ce site est suspendu par la modération." : !site.active ? "Site masqué au public : la cotisation n'est plus à jour." : "Brouillon : vous seul pouvez voir cette page."} <Link href="/espace">Retour à mon espace</Link>
         </p>
       )}
       <SiteFrame site={site} base={base} footer={

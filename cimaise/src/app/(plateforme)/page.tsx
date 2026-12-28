@@ -7,7 +7,9 @@ import { demoWorks } from "@/lib/demo";
 import { formatSize } from "@/lib/options";
 
 const FAQ: [string, string][] = [
-  ["Combien ça coûte ?", "Rien pour le moment : créer et héberger votre site est gratuit, sans carte bancaire et sans commission sur vos ventes. Si une offre payante voit le jour, vous serez prévenu avant et rien ne vous sera facturé sans votre accord."],
+  ["Qui peut créer un site ?", `Les adhérents de ${config.association} à jour de cotisation. L'association vous envoie une invitation personnelle, qui sert à ouvrir votre compte.`],
+  ["Combien ça coûte ?", "Rien de plus que votre cotisation : le site est gratuit pour les adhérents, sans carte bancaire et sans commission sur vos ventes."],
+  ["Que devient mon site si ma cotisation se termine ?", "Il reste en ligne 30 jours, le temps de renouveler. Ensuite il est masqué au public, mais rien n'est effacé : il revient dès que l'association enregistre votre renouvellement."],
   ["Est-ce que je garde mes droits ?", "Oui. Vous restez propriétaire de vos œuvres et de vos images. Vous nous autorisez seulement à les afficher sur votre site et dans les pages Artistes et Œuvres, tant qu'elles sont en ligne."],
   ["Faut-il savoir faire un site ?", "Non. Vous remplissez une fiche par œuvre et vous choisissez un accrochage, une couleur de mur et des caractères. L'aperçu se met à jour pendant que vous réglez."],
   ["Puis-je vendre mes œuvres ?", "Vous pouvez afficher un prix et un état : disponible, réservée, vendue ou hors vente. Les personnes intéressées vous écrivent depuis la fiche, et la vente se conclut directement entre vous."],
@@ -23,9 +25,9 @@ export default async function Home() {
         <div className="wrap">
           <div className="hero-text">
             <h1>Vos œuvres méritent un mur à elles</h1>
-            <p>{config.name} héberge le site des peintres, photographes, sculpteurs, graveurs et de tous les artistes visuels. Accrochez vos œuvres, choisissez la couleur du mur, ouvrez au public.</p>
+            <p>{config.name} héberge les sites des artistes de {config.association} : peintres, photographes, sculpteurs, graveurs. Accrochez vos œuvres, choisissez la couleur du mur, ouvrez au public.</p>
             <p className="actions"><Link href="/inscription" className="btn">Créer mon site</Link><Link href="/oeuvres" className="btn ghost">Voir les œuvres</Link></p>
-            <p className="free">Gratuit pour le moment, sans carte bancaire.</p>
+            <p className="free">Gratuit pour les adhérents de {config.association}.{config.joinUrl && <> <a href={config.joinUrl}>Adhérer</a></>}</p>
           </div>
           <div className="hang">
             {demoWorks.slice(0, 3).map((w) => (

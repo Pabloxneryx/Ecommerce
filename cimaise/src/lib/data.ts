@@ -15,6 +15,8 @@ export type Site = SiteFace & {
   portrait_id: string | null;
   published: boolean;
   suspended: boolean;
+  /** Cotisation à jour (ou compte administrateur). */
+  active: boolean;
 };
 export type Exhibition = { id: number; year: number; title: string; venue: string; city: string; kind: "personnelle" | "collective" };
 
@@ -40,7 +42,7 @@ export async function getWork(userId: string, id: number, all = false) {
   const [r] = await q<Row>(`select ${WORK} from artworks w where w.user_id = $1 and w.id = $2 and (w.visible or $3)`, [userId, id, all]);
   return r ? toWork(r) : null;
 }
-export const getOwnSite = cache(async (userId: string) => (await q<Site>("select * from sites where user_id = $1", [userId]))[0]);
+export const getOwnSite = cache(async (userId: string) => (await q<Site>("select *, member_active(user_id) as active from sites where user_id = $1", [userId]))[0]);
 export const getExhibitions = (userId: string) => q<Exhibition>("select id, year, title, venue, city, kind from exhibitions where user_id = $1 order by year desc, id desc", [userId]);
 export async function getPortrait(site: Site) {
   if (!site.portrait_id) return null;
@@ -50,9 +52,9 @@ export async function getPortrait(site: Site) {
 
 /** Site public d'un artiste. Un brouillon n'est visible que par son auteur. */
 export const loadSite = cache(async (slug: string) => {
-  const [site] = await q<Site>("select * from sites where slug = $1", [slug]);
+  const [site] = await q<Site>("select *, member_active(user_id) as active from sites where slug = $1", [slug]);
   if (!site) notFound();
-  if (!site.published || site.suspended) {
+  if (!site.published || site.suspended || !site.active) {
     const u = await getUser();
     if (u?.id !== site.user_id && !u?.is_admin) notFound();
   }
@@ -66,7 +68,7 @@ export type ListedWork = Work & { slug: string; artist: string };
 export async function exploreWorks(f: { q: string; discipline: string; dispo: boolean; page: number }) {
   const rows = await q<Row & { slug: string; artist: string }>(
     `select ${WORK}, s.slug, s.name as artist from artworks w join sites s on s.user_id = w.user_id
-     where s.published and not s.suspended and w.visible
+     where s.published and not s.suspended and member_active(s.user_id) and w.visible
        and ($1 = '' or s.discipline = $1)
        and (not $2 or w.status = 'disponible')
        and ($3 = '' or strpos(lower(concat_ws(' ', w.title, w.technique, w.series, s.name)), lower($3)) > 0)
@@ -84,7 +86,7 @@ export async function exploreArtists(f: { q: string; discipline: string; page: n
        (select count(*)::int from artworks w where w.user_id = s.user_id and w.visible) as count,
        (select json_build_object('id', i.id, 'width', i.width, 'height', i.height) from artworks w join images i on i.artwork_id = w.id
         where w.user_id = s.user_id and w.visible order by w.position, w.id, i.position limit 1) as cover
-     from sites s where s.published and not s.suspended
+     from sites s where s.published and not s.suspended and member_active(s.user_id)
        and ($1 = '' or s.discipline = $1)
        and ($2 = '' or strpos(lower(concat_ws(' ', s.name, s.city, s.tagline)), lower($2)) > 0)
      order by s.created_at desc limit $3 offset $4`,
