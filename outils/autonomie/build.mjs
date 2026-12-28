@@ -25,5 +25,11 @@ const data = readdirSync(new URL("archive/", here)).filter((f) => f.endsWith(".m
 const json = JSON.stringify(data, null, 0).replace(/</g, "\\u003c").replace(/(\{"t":"[^"]+","a":|\{"id")/g, "\n$1");
 const re = /(<script type="application\/json" id="archive-data">)[\s\S]*?(<\/script>)/;
 if (!re.test(html)) throw Error("Emplacement de l'archive introuvable");
-writeFileSync(new URL("index.html", here), html.replace(re, (_, a, b) => a + json + "\n" + b));
+// Contours et villes : visibles même sans aucune zone téléchargée.
+const base = readFileSync(new URL("carte/base.json", here), "utf8").trim();
+JSON.parse(base);
+if (base.includes("<")) throw Error("carte/base.json : caractère interdit");
+const rb = /(<script type="application\/json" id="base-map">)[\s\S]*?(<\/script>)/;
+if (!rb.test(html)) throw Error("Emplacement de la carte introuvable");
+writeFileSync(new URL("index.html", here), html.replace(rb, (_, a, b) => a + base + b).replace(re, (_, a, b) => a + json + "\n" + b));
 console.log(`${data.length} chapitres, ${ids.size} articles, ${Math.round(json.length / 1024)} Ko`);

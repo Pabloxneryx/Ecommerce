@@ -88,7 +88,8 @@ final class ShareServer {
     link(s, "/app.apk", "Installer sur Android", "Android demandera d'autoriser l'installation depuis le navigateur.");
     link(s, "/carnet-autonomie.html", "Télécharger l'outil complet", "Un seul fichier, à ouvrir dans un navigateur sur ordinateur ou Android.");
     link(s, "/archive-survie.txt", "Télécharger l'archive en texte", "Lisible partout, y compris sur iPhone.");
-    link(s, "/partage-autonomie.txt", "Ressources personnelles partagées", "À ouvrir depuis « Recevoir » dans l'outil.");
+    link(s, "/partage-autonomie.txt", "Données personnelles partagées", "Lisible partout. Dans l'outil, ouvrez-le depuis « Recevoir ».");
+    for (String p : new TreeSet<>(items.keySet())) if (p.endsWith(".zip")) link(s, p, "Fond de carte : " + p.substring(1, p.length() - 4).replaceFirst("^fond-de-carte-", "").replaceFirst("-[A-Za-z0-9]*$", "").replace('-', ' '), Math.max(1, Math.round(items.get(p).size() / 1e6)) + " Mo. À ouvrir depuis « Recevoir » dans l'outil.");
     return s.append("</main></html>").toString().getBytes(StandardCharsets.UTF_8);
   }
 

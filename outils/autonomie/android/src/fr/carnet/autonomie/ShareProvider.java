@@ -31,7 +31,7 @@ public final class ShareProvider extends ContentProvider {
   }
   @Override public String getType(Uri u) {
     String n = String.valueOf(u.getLastPathSegment());
-    return n.endsWith(".apk") ? "application/vnd.android.package-archive" : n.endsWith(".html") ? "text/html" : n.endsWith(".json") ? "application/json" : "text/plain";
+    return n.endsWith(".apk") ? "application/vnd.android.package-archive" : n.endsWith(".zip") ? "application/zip" : n.endsWith(".html") ? "text/html" : n.endsWith(".json") ? "application/json" : "text/plain";
   }
   @Override public Uri insert(Uri u, ContentValues v) { return null; }
   @Override public int delete(Uri u, String s, String[] a) { return 0; }

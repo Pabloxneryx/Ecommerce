@@ -1,12 +1,15 @@
 package fr.carnet.autonomie;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.*;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.*;
 import android.print.*;
 import android.provider.Settings;
 import android.view.WindowManager;
+import android.util.Base64;
 import android.webkit.*;
 import android.widget.Toast;
 import java.io.*;
@@ -16,11 +19,13 @@ import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
   // Origine fictive en HTTPS : jamais contactée, toutes les réponses viennent de l'application.
-  private static final String HOST = "carnet.invalid", HOME = "https://" + HOST + "/index.html";
-  private static final int PICK = 1, SAVE = 2, MAX = 5_000_000;
+  private static final String HOST = "carnet.invalid", HOME = "https://" + HOST + "/index.html", TUILES = "data.geopf.fr";
+  private static final int PICK = 1, SAVE = 2, GPS = 3, MAX = 5_000_000;
   private WebView web;
   private ValueCallback<Uri[]> picker;
   private String toSave, received;
+  private OutputStream writing;
+  private GeolocationPermissions.Callback gps;
   private boolean ready;
   private ShareServer server;
 
@@ -42,6 +47,8 @@ public final class MainActivity extends Activity {
         if (HOST.equals(u.getHost()) && p != null && p.matches("/(index\\.html|qr\\.js)")) try {
           return new WebResourceResponse(p.endsWith("html") ? "text/html" : "text/javascript", "utf-8", getAssets().open(p.substring(1)));
         } catch (IOException ignored) {}
+        // Seule sortie vers Internet : les images du fond de carte, si la page les demande.
+        if ("https".equals(u.getScheme()) && TUILES.equals(u.getHost()) && "/wmts".equals(p) && "GET".equals(r.getMethod()) && !r.isForMainFrame()) return null;
         return new WebResourceResponse("text/plain", "utf-8", 404, "Hors ligne", null, new ByteArrayInputStream(new byte[0]));
       }
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -52,6 +59,12 @@ public final class MainActivity extends Activity {
       }
     });
     web.setWebChromeClient(new WebChromeClient() {
+      @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+        if (!("https://" + HOST).equals(origin.replaceAll("/$", ""))) { cb.invoke(origin, false, false); return; }
+        if (located()) { cb.invoke(origin, true, false); return; }
+        gps = cb;
+        requestPermissions(new String[] {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, GPS);
+      }
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
         if (picker != null) picker.onReceiveValue(null);
         picker = cb;
@@ -61,6 +74,13 @@ public final class MainActivity extends Activity {
     });
     web.loadUrl(HOME);
     if (state == null) receive(getIntent());
+  }
+
+  private boolean located() {
+    return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+  }
+  @Override public void onRequestPermissionsResult(int code, String[] p, int[] g) {
+    if (code == GPS && gps != null) { gps.invoke("https://" + HOST + "/", located(), false); gps = null; }
   }
 
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); receive(i); }
@@ -98,10 +118,11 @@ public final class MainActivity extends Activity {
   }
 
   @Override public void onBackPressed() {
-    web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d)d.close();return !!d})()", r -> { if (!"true".equals(r)) moveTaskToBack(true); });
+    web.evaluateJavascript("!!(self.retour&&retour())", r -> { if (!"true".equals(r)) moveTaskToBack(true); });
   }
   @Override protected void onDestroy() { stopServer(); web.destroy(); web = null; super.onDestroy(); }
 
+  private static void copy(InputStream in, OutputStream o) throws IOException { byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); }
   private void say(String t) { Toast.makeText(this, t, Toast.LENGTH_LONG).show(); }
   private void launch(Intent i) { try { startActivity(i); } catch (ActivityNotFoundException e) { say("Aucune application ne peut ouvrir ceci."); } }
   private synchronized void stopServer() { if (server != null) { server.stop(); server = null; } }
@@ -122,10 +143,30 @@ public final class MainActivity extends Activity {
     }
     @JavascriptInterface public void shareApp() {
       File f = new File(ShareProvider.dir(MainActivity.this), "carnet-autonomie.apk");
-      try (InputStream in = new FileInputStream(getApplicationInfo().sourceDir); OutputStream o = new FileOutputStream(f)) { byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); }
+      try (InputStream in = new FileInputStream(getApplicationInfo().sourceDir); OutputStream o = new FileOutputStream(f)) { copy(in, o); }
       catch (IOException e) { runOnUiThread(() -> say("Espace insuffisant.")); return; }
       send(f, "application/vnd.android.package-archive");
     }
+    // Gros fichiers (fonds de carte) : reçus de la page par morceaux, écrits dans le cache privé.
+    private File current;
+    @JavascriptInterface public synchronized boolean fileBegin(String name) {
+      fileEnd();
+      File[] old = ShareProvider.dir(MainActivity.this).listFiles();
+      if (old != null) for (File f : old) if (f.getName().endsWith(".zip") && f.lastModified() < System.currentTimeMillis() - 86400000L) f.delete();
+      if (!name.matches("[a-z0-9][A-Za-z0-9-]{0,70}\\.zip")) return false;
+      current = new File(ShareProvider.dir(MainActivity.this), name);
+      try { writing = new BufferedOutputStream(new FileOutputStream(current)); return true; } catch (IOException e) { return false; }
+    }
+    @JavascriptInterface public synchronized boolean fileAppend(String b64) {
+      if (writing == null) return false;
+      try { writing.write(Base64.decode(b64, Base64.DEFAULT)); return true; } catch (IOException | IllegalArgumentException e) { fileEnd(); current.delete(); return false; }
+    }
+    @JavascriptInterface public synchronized boolean fileEnd() {
+      if (writing == null) return false;
+      try { writing.close(); return true; } catch (IOException e) { current.delete(); return false; } finally { writing = null; }
+    }
+    private File made(String name) { File f = new File(ShareProvider.dir(MainActivity.this), new File(name).getName()); return f.getName().endsWith(".zip") && f.isFile() ? f : null; }
+    @JavascriptInterface public void fileShare(String name) { File f = made(name); if (f != null) send(f, "application/zip"); }
     @JavascriptInterface public void save(String name, String mime, String text) {
       runOnUiThread(() -> {
         toSave = text;
@@ -133,18 +174,19 @@ public final class MainActivity extends Activity {
         catch (ActivityNotFoundException e) { say("Aucun gestionnaire de fichiers."); }
       });
     }
-    @JavascriptInterface public String startServer(String html, String txt, String pack) {
+    @JavascriptInterface public String startServer(String html, String txt, String pack, boolean app, String files) {
       synchronized (MainActivity.this) {
         stopServer();
         ShareServer s = new ShareServer();
         try {
           InetAddress a = ShareServer.localAddress();
           if (a == null) return "";
-          s.put("/carnet.html", "text/html; charset=utf-8", null, html);
-          s.put("/carnet-autonomie.html", "text/html; charset=utf-8", "carnet-autonomie.html", html);
-          s.put("/archive-survie.txt", "text/plain; charset=utf-8", "archive-survie.txt", txt);
-          s.put("/partage-autonomie.txt", "text/plain; charset=utf-8", "partage-autonomie.txt", pack);
-          s.put("/app.apk", "application/vnd.android.package-archive", "carnet-autonomie.apk", new File(getApplicationInfo().sourceDir));
+          if (!html.isEmpty()) s.put("/carnet.html", "text/html; charset=utf-8", null, html);
+          if (!html.isEmpty()) s.put("/carnet-autonomie.html", "text/html; charset=utf-8", "carnet-autonomie.html", html);
+          if (!txt.isEmpty()) s.put("/archive-survie.txt", "text/plain; charset=utf-8", "archive-survie.txt", txt);
+          if (!pack.isEmpty()) s.put("/partage-autonomie.txt", "text/plain; charset=utf-8", "partage-autonomie.txt", pack);
+          for (String n : files.split("\n")) { File f = made(n); if (f != null) s.put("/" + f.getName(), "application/zip", f.getName(), f); }
+          if (app) s.put("/app.apk", "application/vnd.android.package-archive", "carnet-autonomie.apk", new File(getApplicationInfo().sourceDir));
           String url = s.start(a);
           server = s;
           runOnUiThread(() -> getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
@@ -152,7 +194,6 @@ public final class MainActivity extends Activity {
         } catch (IOException e) { s.stop(); return ""; }
       }
     }
-    @JavascriptInterface public void updatePack(String pack) { synchronized (MainActivity.this) { if (server != null) server.put("/partage-autonomie.txt", "text/plain; charset=utf-8", "partage-autonomie.txt", pack); } }
     @JavascriptInterface public void stopServer() { MainActivity.this.stopServer(); runOnUiThread(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)); }
     @JavascriptInterface public void hotspot() {
       runOnUiThread(() -> {

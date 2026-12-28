@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fr.carnet.autonomie" android:versionCode="1" android:versionName="1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fr.carnet.autonomie" android:versionCode="2" android:versionName="1.1">
   <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
-  <!-- Sert uniquement au partage Wi-Fi local : la page elle-même ne charge rien depuis Internet. -->
+  <!-- Partage Wi-Fi local, et images du fond de carte IGN quand la personne le demande. Rien d'autre ne sort. -->
   <uses-permission android:name="android.permission.INTERNET"/>
+  <!-- Demandées seulement quand on appuie sur « Ma position ». La position n'est jamais transmise. -->
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
   <application android:label="Carnet d'autonomie" android:icon="@drawable/icon" android:theme="@style/App" android:allowBackup="false" android:hasCode="true">
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale">
