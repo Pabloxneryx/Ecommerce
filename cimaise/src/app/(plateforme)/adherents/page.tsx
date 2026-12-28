@@ -13,7 +13,7 @@ type M = { id: number; name: string; email: string; until: string; code: string;
 
 const invitation = (m: M, link: string) =>
   `mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent(`Votre site d'artiste sur ${config.name}`)}&body=${encodeURIComponent(
-    `Bonjour ${m.name},\n\nVotre cotisation à ${config.association} vous donne droit à un site pour présenter vos œuvres. Créez-le avec ce lien personnel :\n${link}\n\nÀ bientôt,\n${config.association}`)}`;
+    `Bonjour ${m.name},\n\nVotre cotisation à ${config.association} vous donne droit à un site pour présenter vos œuvres. Créez-le avec ce lien personnel :\n${link}\n\nÀ bientôt,\n${config.association.replace(/^l/, "L")}`)}`;
 
 export default async function Page({ searchParams }: PageProps<"/adherents">) {
   await requireAdmin();

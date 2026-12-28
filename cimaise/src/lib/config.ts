@@ -1,8 +1,8 @@
 export const config = {
   name: "Cimaise",
-  association: "L'atelier des Beaux Arts",
-  // Page d'adhésion de l'association. Vide : aucun lien n'est affiché.
-  joinUrl: "",
+  association: "l'Atelier des Beaux-Arts",
+  // Site de l'association, ou mieux sa page d'adhésion. Vide : aucun lien n'est affiché.
+  joinUrl: "https://www.atelierdesbeauxarts.fr",
   description: "Créez votre site d'artiste : accrochez vos œuvres, choisissez la couleur du mur, recevez les demandes des collectionneurs.",
   url: (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, ""),
   rootDomain: process.env.ROOT_DOMAIN || "",

@@ -27,7 +27,7 @@ export default async function Home() {
             <h1>Vos œuvres méritent un mur à elles</h1>
             <p>{config.name} héberge les sites des artistes de {config.association} : peintres, photographes, sculpteurs, graveurs. Accrochez vos œuvres, choisissez la couleur du mur, ouvrez au public.</p>
             <p className="actions"><Link href="/inscription" className="btn">Créer mon site</Link><Link href="/oeuvres" className="btn ghost">Voir les œuvres</Link></p>
-            <p className="free">Gratuit pour les adhérents de {config.association}.{config.joinUrl && <> <a href={config.joinUrl}>Adhérer</a></>}</p>
+            <p className="free">Gratuit pour les adhérents de {config.association}.{config.joinUrl && <> <a href={config.joinUrl}>Découvrir l&apos;association</a></>}</p>
           </div>
           <div className="hang">
             {demoWorks.slice(0, 3).map((w) => (
