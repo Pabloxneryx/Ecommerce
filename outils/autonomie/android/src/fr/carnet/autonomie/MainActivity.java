@@ -58,7 +58,10 @@ public final class MainActivity extends Activity {
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
         Uri u = r.getUrl();
         if (HOST.equals(u.getHost())) return false;
-        if ("https".equals(u.getScheme()) || "http".equals(u.getScheme()) || "geo".equals(u.getScheme()) || "tel".equals(u.getScheme()) || "sms".equals(u.getScheme())) launch(new Intent(Intent.ACTION_VIEW, u));
+        if ("https".equals(u.getScheme()) || "http".equals(u.getScheme()) || "geo".equals(u.getScheme())) launch(new Intent(Intent.ACTION_VIEW, u));
+        // Numéro prêt à appeler : c'est toujours la personne qui lance l'appel ou l'envoi.
+        else if ("tel".equals(u.getScheme())) launch(new Intent(Intent.ACTION_DIAL, u));
+        else if ("sms".equals(u.getScheme())) launch(new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + u.getSchemeSpecificPart())));
         return true;
       }
     });
