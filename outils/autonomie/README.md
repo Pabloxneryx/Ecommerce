@@ -12,6 +12,13 @@ Indépendant de la boutique Nocéa : il n'est ni compilé ni déployé avec elle
 | `manifest.webmanifest`, `sw.js`, `icon-*.png` | Installation sur l'écran d'accueil, une fois le dossier hébergé en HTTPS |
 | `android/` | Application Android (partage Bluetooth, Quick Share et Wi-Fi). Compilation : `android/build.sh` |
 
+## Écrans
+Cinq onglets : Accueil, Réserves (stock, à acheter, sac), Carte, Guide (fiches, archive, eau potable, mes ressources), Foyer (plan, partager, sauvegarde). Une seule rubrique est affichée à la fois.
+- `aller(id)` change d'écran, `panneau(id)` ouvre un volet de la carte, `goto(cible)` sert à l'accueil et à la recherche. Pour ajouter une rubrique : une `<section id>` dans `main`, puis une entrée dans `TB`.
+- `retour()` traite le bouton retour d'Android : dialogue, mode de dessin, volet, écran précédent, accueil, puis sortie.
+- « À faire » (`todo`) est calculé à partir des données, rien n'est à cocher.
+- Urgence, recherche et retour sont dans l'en-tête, présents partout.
+
 ## Partage
 - **Bluetooth, Quick Share** : l'application passe par le menu de partage du téléphone.
 - **Wi-Fi sans Internet** : l'application ouvre un petit serveur en lecture seule sur le réseau local ou le point d'accès. L'autre personne scanne un code QR et utilise son navigateur, y compris sur iPhone.

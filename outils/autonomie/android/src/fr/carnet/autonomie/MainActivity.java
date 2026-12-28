@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
     s.setJavaScriptEnabled(true);
     s.setDomStorageEnabled(true);
     // OpenFreeMap demande que l'application se nomme.
-    s.setUserAgentString(s.getUserAgentString() + " CarnetAutonomie/1.2");
+    s.setUserAgentString(s.getUserAgentString() + " CarnetAutonomie/1.3");
     s.setAllowFileAccess(false);
     s.setAllowContentAccess(false);
     web.addJavascriptInterface(new Bridge(), "Android");
@@ -58,7 +58,7 @@ public final class MainActivity extends Activity {
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
         Uri u = r.getUrl();
         if (HOST.equals(u.getHost())) return false;
-        if ("https".equals(u.getScheme()) || "http".equals(u.getScheme()) || "geo".equals(u.getScheme())) launch(new Intent(Intent.ACTION_VIEW, u));
+        if ("https".equals(u.getScheme()) || "http".equals(u.getScheme()) || "geo".equals(u.getScheme()) || "tel".equals(u.getScheme()) || "sms".equals(u.getScheme())) launch(new Intent(Intent.ACTION_VIEW, u));
         return true;
       }
     });
