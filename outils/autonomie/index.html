@@ -83,6 +83,8 @@ ol{margin:0;padding-left:1.3em}ol li{padding:5px 0 5px 4px}
 .tel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;margin:0;align-items:baseline}.tel dt{font-weight:800;font-size:26px}.tel dd{margin:0}
 #toast{position:fixed;left:16px;right:16px;bottom:16px;margin:auto;max-width:460px;background:#14140f;color:#fff;padding:8px 8px 8px 16px;border-radius:4px;display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:9;border:1px solid #fff6}
 #toast button{background:none;color:#fff;border-color:#fff8}
+/* Navigateurs intégrés d'avant 2021 : pas d'espacement « gap » en flex. */
+@supports not (aspect-ratio:1){.row>*{margin:0 10px 10px 0}.chk input,.dot,#cards summary::before{margin-right:12px}.top nav{margin-left:0}}
 [hidden]{display:none!important}
 a{color:inherit}
 @media(max-width:680px){#list li{grid-template-columns:minmax(0,1fr) 152px}#list .act{justify-self:end}form.add .wide{grid-column:1/-1}}
@@ -231,6 +233,7 @@ a{color:inherit}
 <section class="band sign" id="sauvegarde"><div class="in">
   <h2>Garder une copie</h2><p id="where"></p>
   <div class="row" style="margin-top:14px"><button type="button" class="go" id="exp">Exporter</button><button type="button" id="cpj">Copier la sauvegarde</button><label class="row" style="flex:1 1 260px">Restaurer un fichier<input id="imp" type="file" accept=".json,application/json"></label></div>
+  <div id="kit" style="margin-top:28px"><h3>Kit de secours</h3><p>Un fichier ZIP pour tout réinstaller sans Internet : l'outil, le guide, vos fonds de carte et, si vous le voulez, vos données.</p><p class="small" id="kit-i" style="margin:6px 0 12px"></p><div class="row"><button type="button" class="go" id="kit-go">Enregistrer un kit</button><label class="row" style="flex:1 1 260px">Restaurer un kit<input id="kit-in" type="file" accept=".zip,application/zip"></label></div></div>
   <details><summary>Restaurer depuis un texte copié</summary><textarea id="imt" aria-label="Texte de la sauvegarde"></textarea><button type="button" id="imb" style="margin-top:8px">Restaurer ce texte</button></details>
 </div></section>
 </main>
@@ -464,7 +467,7 @@ function md(b){const out=[],L=b.split('\n');let i=0;const list=(re,tag)=>{const 
  return out.join('')}
 const refs=a=>'Pour approfondir : '+a.r.map(k=>SRC[k][1]?`<a${A(SRC[k][1])}>${SRC[k][0]}</a>`:SRC[k][0]).join(', ');
 const plain=a=>a.t.toUpperCase()+'\n\n'+a.b.replace(/\*\*?(.+?)\*\*?/g,'$1').replace(/^> /gm,'ATTENTION : ').replace(/^\| ---.*\n/gm,'').replace(/^\| (.*) \|$/gm,(_,x)=>x)+'\n\nPour approfondir : '+a.r.map(k=>SRC[k][0]+(SRC[k][1]?' '+SRC[k][1]:'')).join(' ; ');
-const bookTxt=()=>"CARNET D'AUTONOMIE - ARCHIVE DE SURVIE\nCes textes ne remplacent ni les secours ni une formation. Urgences : 112.\n\n"+chosen().map(c=>'='.repeat(60)+'\n'+c.t.toUpperCase()+'\n'+'='.repeat(60)+'\n\n'+c.a.map(plain).join('\n\n'+'-'.repeat(40)+'\n\n')).join('\n\n');
+const bookTxt=(C=chosen())=>"CARNET D'AUTONOMIE - ARCHIVE DE SURVIE\nCes textes ne remplacent ni les secours ni une formation. Urgences : 112.\n\n"+C.map(c=>'='.repeat(60)+'\n'+c.t.toUpperCase()+'\n'+'='.repeat(60)+'\n\n'+c.a.map(plain).join('\n\n'+'-'.repeat(40)+'\n\n')).join('\n\n');
 const words=ART.reduce((n,a)=>n+a.b.split(/\s+/).length,0);
 $('ar-i').textContent=`${ART.length} articles en ${ARC.length} chapitres, soit environ ${nf(Math.round(words/200))} minutes de lecture. Tout est dans la page et se lit sans réseau.`;
 function toc(){const w=flat($('ar-q').value).split(/\s+/).filter(Boolean),fav=$('ar-f').checked;let n=0;
@@ -484,7 +487,7 @@ function fields(){for(const k in S.set)$('s-'+k).value=S.set[k];for(const[k]of P
 const render=()=>draw(()=>{hero();list();gaps()});
 const all=()=>{fields();bag();draw(cards);draw(toc);mine();mapList();render()};
 const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch{return false}};
-function save(){S.t=Date.now();if(!local())$('where').textContent='Ce navigateur bloque l’enregistrement : exportez avant de fermer la page.';push()}
+function save(){S.t=Date.now();if(!local())$('where').textContent='Ce navigateur bloque l’enregistrement : exportez avant de fermer la page.';push();kitInfo()}
 function toast(t,u){$('tt').textContent=t;undo=u||null;$('tu').hidden=!u;$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,7000)}
 const snap=()=>JSON.stringify(S),back=j=>()=>{S=JSON.parse(j);save();all()};
 
@@ -541,7 +544,7 @@ function marks(a,id,str){let pts=0;return(Array.isArray(a)?a:[]).slice(0,3000).f
 // Tuiles : mémoire, puis téléphone (IndexedDB), puis réseau si la case est cochée.
 const TMAX=17,TURL='https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2';
 const canNet=!self.claude?.use;
-let dbp=null;const idb=()=>dbp||=new Promise((ok,no)=>{const q=indexedDB.open('autonomie-carte',1);q.onupgradeneeded=()=>{q.result.createObjectStore('t');q.result.createObjectStore('z',{keyPath:'id'})};q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}).catch(e=>{dbp=null;throw e});
+let dbp=null;const idb=()=>dbp=dbp||new Promise((ok,no)=>{const q=indexedDB.open('autonomie-carte',1);q.onupgradeneeded=()=>{q.result.createObjectStore('t');q.result.createObjectStore('z',{keyPath:'id'})};q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}).catch(e=>{dbp=null;throw e});
 const tx=async(s,m,f)=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction(s,m),r=f(t.objectStore(s));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>no(t.error||Error('stockage'))})};
 const tGet=k=>tx('t','readonly',o=>o.get(k)).catch(()=>undefined);
 const mime=b=>{const u=new Uint8Array(b,0,Math.min(12,b.byteLength));return u[0]===0x89&&u[1]===0x50&&u[2]===0x4e?'image/png':u[0]===0x52&&u[1]===0x49&&u[8]===0x57&&u[9]===0x45?'image/webp':''};
@@ -557,7 +560,7 @@ const forget=()=>{for(const[k,v]of mem)if(!v)mem.delete(k);miss.clear();paint()}
 const cv=$('map'),V={x:mx(2.6),y:my(46.6),z:5.4};let W=0,H=0,mode='',pts=[],sel=null,gps=null,watch=null,raf=0,moving=null;
 try{const v=JSON.parse(localStorage.getItem(KEY+'-vue'));if(v&&[v.x,v.y,v.z].every(Number.isFinite))Object.assign(V,{x:lim(v.x,0,1),y:lim(v.y,0,1),z:lim(v.z,4,18)})}catch{}
 const sc=()=>256*2**V.z,sx=x=>(x-V.x)*sc()+W/2,sy=y=>(y-V.y)*sc()+H/2,PT=p=>[sx(mx(p[1])),sy(my(p[0]))],at=(px,py)=>[lat((py-H/2)/sc()+V.y),lon((px-W/2)/sc()+V.x)];
-const paint=()=>{raf||=requestAnimationFrame(()=>{raf=0;drawMap()})};
+const paint=()=>{raf=raf||requestAnimationFrame(()=>{raf=0;drawMap()})};
 const css=n=>getComputedStyle(cv).getPropertyValue(n).trim();
 const poly=(c,g,close)=>{c.beginPath();g.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));if(close)c.closePath()};
 function pin(c,[x,y],t,on){const[,col,d]=MT[t],s=on?1.25:1;c.save();c.translate(x,y);c.scale(s,s);c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-4,-9,-14,-13,-14,-24);c.arc(0,-24,14,Math.PI,0);c.bezierCurveTo(14,-13,4,-9,0,0);c.fillStyle=col;c.fill();c.lineWidth=2;c.strokeStyle='#fff';c.stroke();c.translate(-9,-33);c.scale(.75,.75);c.fillStyle='#fff';c.fill(new Path2D(d));c.restore()}
@@ -659,15 +662,15 @@ function est(){if(!W||!canNet)return;const b=seen(),n=count(b,+$('zn-d').value),
 $('zn-d').onchange=est;
 // WebP pèse environ cinq fois moins que le PNG d'origine. Sans WebP (iPhone), on garde l'original.
 async function squeeze(b){try{const im=await createImageBitmap(new Blob([b],{type:mime(b)})),c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);im.close();const w=await new Promise(r=>c.toBlob(r,'image/webp',.72));if(w&&w.type==='image/webp'&&w.size<b.byteLength)return await w.arrayBuffer()}catch{}return b}
-async function download(z){const list=tiles(z),ctl=new AbortController();job=ctl;$('zn-p').hidden=false;$('zn-pb').max=list.length;est();let i=0,done=0,size=0,bad=0,full=false;
+async function download(z){const list=tiles(z),ctl=new AbortController();job=ctl;ctl.zid=z.id;$('zn-pb').value=0;$('zn-pt').textContent='';$('zn-p').hidden=false;zones();$('zn-pb').max=list.length;est();let i=0,done=0,size=0,bad=0,full=false;
  const w=async()=>{while(i<list.length&&!ctl.signal.aborted){const k=list[i++];try{let b=await tGet(k);if(!b){for(let n=0;;n++)try{b=await fetchTile(k,ctl.signal);break}catch(e){if(n>1||ctl.signal.aborted)throw e;await new Promise(r=>setTimeout(r,700*(n+1)))}b=await squeeze(b);try{await tx('t','readwrite',o=>o.put(b,k))}catch(e){full=true;ctl.abort();throw e}}size+=b.byteLength}catch{bad++;if(bad>40)ctl.abort()}
   done++;if(done%10===0||done===list.length){$('zn-pb').value=done;$('zn-pt').textContent=`${nf(done)} sur ${nf(list.length)}, ${mo(size)}`}}};
  await Promise.all(Array.from({length:8},w));z.ok=!bad&&!ctl.signal.aborted;z.size=size;job=null;$('zn-p').hidden=true;try{await tx('z','readwrite',o=>o.put(z))}catch{full=true}await zones();mem.clear();paint();
- toast(z.ok?'Zone enregistrée : elle s’affiche maintenant sans réseau.':full?'Le téléphone manque de place. La zone est incomplète.':'Téléchargement interrompu. Appuyez sur « Reprendre » quand le réseau revient.')}
+ toast(z.ok?'Zone enregistrée : elle s’affiche maintenant sans réseau.':full?'Le téléphone manque de place. La zone est incomplète.':'Téléchargement interrompu. Appuyez sur « Reprendre » quand le réseau revient.');if(z.ok)kitAgain()}
 $('zf').onsubmit=async e=>{e.preventDefault();if(job)return;const z={id:uid(),n:$('zn-n').value.trim()||'Zone du '+new Date().toLocaleDateString('fr-FR'),b:seen(),z:+$('zn-d').value,ok:false,size:0};if(count(z.b,z.z)>8000)return;try{await tx('z','readwrite',o=>o.put(z))}catch{toast('Ce navigateur refuse d’enregistrer la carte.');return}navigator.storage?.persist?.().catch?.(()=>{});$('zn-n').value='';await zones();download(z)};
 $('zn-x').onclick=()=>job?.abort();
 async function zones(){try{ZN=await tx('z','readonly',o=>o.getAll())||[]}catch{ZN=[]}
- $('zl').innerHTML=ZN.map(z=>`<li><div><strong>${esc(z.n)}</strong><p class="small soft">${z.ok?mo(z.size):`<span class="bad">incomplète</span>, ${mo(z.size)}`}</p></div><div class="row">${[['v','Voir'],...(!z.ok&&canNet&&!job?[['r','Reprendre']]:[]),...(canNet?[['s',self.Android||canShare?'Envoyer':'Enregistrer']]:[]),['d','Supprimer']].map(([a,t])=>`<button type="button" class="txt" data-z="${z.id}" data-a="${a}" aria-label="${t} : ${esc(z.n)}">${t}</button>`).join('')}</div></li>`).join('')||'<li class="soft">Aucune zone enregistrée. Hors ligne, seuls les départements et les villes s’affichent.</li>';picks()}
+ $('zl').innerHTML=ZN.map(z=>`<li><div><strong>${esc(z.n)}</strong><p class="small soft">${job?.zid===z.id?'téléchargement en cours':z.ok?mo(z.size):`<span class="bad">incomplète</span>, ${mo(z.size)}`}</p></div><div class="row">${(job?.zid===z.id?[]:[['v','Voir'],...(!z.ok&&canNet&&!job?[['r','Reprendre']]:[]),...(canNet?[['s',self.Android||canShare?'Envoyer':'Enregistrer']]:[]),['d','Supprimer']]).map(([a,t])=>`<button type="button" class="txt" data-z="${z.id}" data-a="${a}" aria-label="${t} : ${esc(z.n)}">${t}</button>`).join('')}</div></li>`).join('')||'<li class="soft">Aucune zone enregistrée. Hors ligne, seuls les départements et les villes s’affichent.</li>';picks();kitInfo()}
 $('zl').onclick=async e=>{const b=e.target.closest('button'),z=b&&ZN.find(x=>x.id===b.dataset.z);if(!z)return;const a=b.dataset.a;
  if(a==='v'){fit([[z.b[0],z.b[1]],[z.b[2],z.b[3]]]);$('mapbox').scrollIntoView({block:'center'})}
  if(a==='r'&&!job)download(z);
@@ -676,27 +679,89 @@ $('zl').onclick=async e=>{const b=e.target.closest('button'),z=b&&ZN.find(x=>x.i
 $('mp-net').onchange=e=>{online$=e.target.checked;try{localStorage.setItem(KEY+'-net',online$?'1':'0')}catch{}forget()};
 
 // Fond de carte transmis : archive ZIP ordinaire, sans compression, une image par tuile.
-const CRC=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^c>>>1:c>>>1;t[i]=c}return u=>{let c=-1;for(let i=0;i<u.length;i++)c=t[(c^u[i])&255]^c>>>8;return(c^-1)>>>0}})();
-async function zip(z,out){const enc=new TextEncoder(),cen=[];let off=0,n=0;
- const add=async(name,u)=>{const nm=enc.encode(name),h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46)),crc=CRC(u);h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(12,33,true);c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(14,33,true);
-  for(const[d,o]of[[h,14],[c,16]]){d.setUint32(o,crc,true);d.setUint32(o+4,u.length,true);d.setUint32(o+8,u.length,true);d.setUint16(o+12,nm.length,true)}c.setUint32(42,off,true);cen.push(new Uint8Array(c.buffer),nm);n++;off+=30+nm.length+u.length;await out(new Uint8Array(h.buffer));await out(nm);await out(u)};
- await add('carte.json',enc.encode(JSON.stringify({kind:'fond-de-carte',v:1,n:z.n,b:z.b,z:z.z,source:'© IGN, Plan IGN, Licence Ouverte 2.0'})));
- for(const k of tiles(z)){const b=await tGet(k);if(b)await add(k+(mime(b)==='image/webp'?'.webp':'.png'),new Uint8Array(b))}
- let s=0;for(const c of cen){s+=c.length;await out(c)}const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,n,true);e.setUint16(10,n,true);e.setUint32(12,s,true);e.setUint32(16,off,true);await out(new Uint8Array(e.buffer))}
+const CRC=(()=>{const t=new Int32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?-306674912^c>>>1:c>>>1;t[i]=c}return u=>{let c=-1;for(let i=0;i<u.length;i++)c=t[(c^u[i])&255]^c>>>8;return c^-1}})();
+const enc=new TextEncoder();
+function zipper(out){const cen=[];let off=0,n=0;return{
+ async add(name,u){const nm=enc.encode(name),h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46)),crc=CRC(u);h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(12,33,true);c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(14,33,true);
+  for(const[d,o]of[[h,14],[c,16]]){d.setInt32(o,crc,true);d.setUint32(o+4,u.length,true);d.setUint32(o+8,u.length,true);d.setUint16(o+12,nm.length,true)}c.setUint32(42,off,true);cen.push(new Uint8Array(c.buffer),nm);n++;off+=30+nm.length+u.length;await out(new Uint8Array(h.buffer));await out(nm);await out(u)},
+ async end(){let s=0;for(const c of cen){s+=c.length;await out(c)}const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,n,true);e.setUint16(10,n,true);e.setUint32(12,s,true);e.setUint32(16,off,true);await out(new Uint8Array(e.buffer))}}}
+const js=o=>enc.encode(JSON.stringify(o)),meta=z=>({kind:'fond-de-carte',v:1,n:z.n,b:z.b,z:z.z,source:'© IGN, Plan IGN, Licence Ouverte 2.0'});
+async function addMap(Z,z,dir,step){await Z.add(dir+'carte.json',js(meta(z)));for(const k of tiles(z)){const b=await tGet(k);if(b)await Z.add(dir+k+(mime(b)==='image/webp'?'.webp':'.png'),new Uint8Array(b));step?.()}}
+async function zip(z,out){const Z=zipper(out);await addMap(Z,z,'');await Z.end()}
 const zname=z=>'fond-de-carte-'+(flat(z.n).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)||'zone')+'-'+z.id.slice(-4).replace(/\W/g,'')+'.zip';
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 // Écrit le fichier dans l'application, par morceaux, pour ne pas saturer la mémoire.
-async function native(z){const n=zname(z);if(!Android.fileBegin(n))return'';let buf=[],size=0;const flush=()=>{if(!size)return true;const u=new Uint8Array(size);let o=0;for(const b of buf){u.set(b,o);o+=b.length}buf=[];size=0;return Android.fileAppend(b64(u))};let ok=true;await zip(z,async u=>{buf.push(u);size+=u.length;if(size>6e5&&!flush())ok=false});ok=flush()&&ok;return Android.fileEnd()&&ok?n:''}
+let nq=Promise.resolve();const natively=(n,fill)=>nq=nq.catch(()=>{}).then(()=>writeZip(n,fill)),native=z=>natively(zname(z),out=>zip(z,out));
+async function writeZip(n,fill){if(!Android.fileBegin(n))return'';let buf=[],size=0;const flush=()=>{if(!size)return true;const u=new Uint8Array(size);let o=0;for(const b of buf){u.set(b,o);o+=b.length}buf=[];size=0;return Android.fileAppend(b64(u))};let ok=true;await fill(async u=>{buf.push(u);size+=u.length;if(size>6e5&&!flush())ok=false});ok=flush()&&ok;return Android.fileEnd()&&ok?n:''}
 async function zipSend([z],how){toast('Préparation du fond de carte…');
  if(self.Android){const n=await native(z);if(!n)toast('Espace insuffisant sur le téléphone.');else Android.fileShare(n);return}
  const parts=[];await zip(z,async u=>{parts.push(u)});const f=new File(parts,zname(z),{type:'application/zip'});
  if(how==='share'&&canShare&&navigator.canShare({files:[f]})){ask({t:'Fond de carte prêt',h:`<p>${esc(f.name)}, ${mo(f.size)}</p>`,ok:'Envoyer',yes:()=>navigator.share({files:[f]}).catch(e=>{if(e.name!=='AbortError')put([f.name,f.type],f)})});return}put([f.name,f.type],f)}
 async function unzip(f){const tail=await f.slice(Math.max(0,f.size-65557)).arrayBuffer(),d=new DataView(tail);let e=tail.byteLength-22;while(e>=0&&d.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('zip');
- const n=d.getUint16(e+10,true),cs=d.getUint32(e+12,true),co=d.getUint32(e+16,true);if(n>12000||cs>5e6||co+cs>f.size)throw Error('zip');const c=new DataView(await f.slice(co,co+cs).arrayBuffer()),dec=new TextDecoder(),L=[];
- for(let p=0,i=0;i<n;i++){if(c.getUint32(p,true)!==0x02014b50||c.getUint16(p+10,true))throw Error('zip');const nl=c.getUint16(p+28,true),size=c.getUint32(p+24,true);if(size>6e5)throw Error('zip');L.push({n:dec.decode(new Uint8Array(c.buffer,p+46,nl)),size,crc:c.getUint32(p+16,true),o:c.getUint32(p+42,true)});p+=46+nl+c.getUint16(p+30,true)+c.getUint16(p+32,true)}
- const get=async x=>{const b=await f.slice(x.o,x.o+30+512+x.size).arrayBuffer(),h=new DataView(b),s=30+h.getUint16(26,true)+h.getUint16(28,true);const u=b.slice(s,s+x.size);if(u.byteLength!==x.size||CRC(new Uint8Array(u))!==x.crc)throw Error('zip');return u};return{L,get}}
-async function mapFile(f){let Z,z;try{Z=await unzip(f);const j=JSON.parse(new TextDecoder().decode(await Z.get(Z.L.find(x=>x.n==='carte.json'))));if(j.kind!=='fond-de-carte'||!Array.isArray(j.b)||j.b.length!==4||!j.b.every(Number.isFinite)||!(j.b[0]<j.b[2]&&j.b[1]<j.b[3])||!Number.isInteger(j.z)||j.z<T0||j.z>TMAX||Math.abs(j.b[0])>85||Math.abs(j.b[2])>85||Math.abs(j.b[1])>180||Math.abs(j.b[3])>180)throw 0;z={id:uid(),n:String(j.n||'Zone reçue').slice(0,60),b:j.b,z:j.z,ok:false,size:0};if(count(z.b,z.z)>12000)throw 0}catch{toast('Ce fichier n’est pas un fond de carte valide.');return}
- ask({t:'Ajouter ce fond de carte ?',h:`<p>${esc(z.n)}, ${mo(f.size)}. Il sera lisible sans réseau.</p>`,ok:'Ajouter',yes:async()=>{toast('Ajout du fond de carte…');const ok=new Set(tiles(z)),T=Z.L.filter(x=>ok.has(x.n.replace(/\.(webp|png)$/,'')));let n=0;try{for(let i=0;i<T.length;i+=60){const B=await Promise.all(T.slice(i,i+60).map(async x=>[x.n.replace(/\.\w+$/,''),await Z.get(x)]));await tx('t','readwrite',o=>{for(const[k,b]of B)if(mime(b)){o.put(b,k);n++;z.size+=b.byteLength}})}}catch{toast('Fichier abîmé ou place insuffisante. Le fond de carte est incomplet.')}z.ok=n===ok.size;if(n){await tx('z','readwrite',o=>o.put(z)).catch(()=>{});await zones();mem.clear();fit([[z.b[0],z.b[1]],[z.b[2],z.b[3]]]);if(z.ok)toast('Fond de carte ajouté.')}}})}
+ const n=d.getUint16(e+10,true),cs=d.getUint32(e+12,true),co=d.getUint32(e+16,true);if(cs>9e6||co+cs>f.size)throw Error('zip');const c=new DataView(await f.slice(co,co+cs).arrayBuffer()),dec=new TextDecoder(),L=[];
+ for(let p=0,i=0;i<n;i++){if(c.getUint32(p,true)!==0x02014b50||c.getUint16(p+10,true))throw Error('zip');const nl=c.getUint16(p+28,true),size=c.getUint32(p+24,true);L.push({n:dec.decode(new Uint8Array(c.buffer,p+46,nl)),size,crc:c.getInt32(p+16,true),o:c.getUint32(p+42,true)});p+=46+nl+c.getUint16(p+30,true)+c.getUint16(p+32,true)}
+ const get=async x=>{if(!x||x.size>2e7)throw Error('zip');const b=await f.slice(x.o,x.o+30+512+x.size).arrayBuffer(),h=new DataView(b),s=30+h.getUint16(26,true)+h.getUint16(28,true);const u=b.slice(s,s+x.size);if(u.byteLength!==x.size||CRC(new Uint8Array(u))!==x.crc)throw Error('zip');return u};return{L,get}}
+async function zoneIn(Z,dir){const j=JSON.parse(new TextDecoder().decode(await Z.get(Z.L.find(x=>x.n===dir+'carte.json'))));
+ if(j.kind!=='fond-de-carte'||!Array.isArray(j.b)||j.b.length!==4||!j.b.every(Number.isFinite)||!(j.b[0]<j.b[2]&&j.b[1]<j.b[3])||!Number.isInteger(j.z)||j.z<T0||j.z>TMAX||Math.abs(j.b[0])>85||Math.abs(j.b[2])>85||Math.abs(j.b[1])>180||Math.abs(j.b[3])>180||count(j.b,j.z)>12000)throw Error('zone');
+ return{id:uid(),n:String(j.n||'Zone reçue').slice(0,60),b:j.b,z:j.z,ok:false,size:0,dir}}
+async function zoneAdd(Z,{dir,...z}){const ok=new Set(tiles(z)),T=Z.L.filter(x=>x.n.startsWith(dir)&&ok.has(x.n.slice(dir.length).replace(/\.(webp|png)$/,'')));let n=0,err=false;
+ try{for(let i=0;i<T.length;i+=60){const B=await Promise.all(T.slice(i,i+60).map(async x=>[x.n.slice(dir.length).replace(/\.\w+$/,''),await Z.get(x)]));await tx('t','readwrite',o=>{for(const[k,b]of B)if(mime(b)){o.put(b,k);n++;z.size+=b.byteLength}})}}catch{err=true}
+ z.ok=n===ok.size;if(n)await tx('z','readwrite',o=>o.put(z)).catch(()=>{err=true});return!err}
+const shown=async L=>{await zones();mem.clear();if(L.length)fit(L.flatMap(z=>[[z.b[0],z.b[1]],[z.b[2],z.b[3]]]))};
+async function mapFile(f){let Z,z;try{Z=await unzip(f);if(Z.L.some(x=>x.n==='kit.json')){await kitIn(Z);return}z=await zoneIn(Z,'')}catch{toast('Ce fichier n’est pas un fond de carte valide, ni un kit de secours.');return}
+ ask({t:'Ajouter ce fond de carte ?',h:`<p>${esc(z.n)}, ${mo(f.size)}. Il sera lisible sans réseau.</p>`,ok:'Ajouter',yes:async()=>{toast('Ajout du fond de carte…');const ok=await zoneAdd(Z,z);await shown([z]);toast(ok?'Fond de carte ajouté.':'Fichier abîmé ou place insuffisante. Le fond de carte est incomplet.')}})}
+
+// ---------- Kit de secours : tout réinstaller sans Internet, depuis un seul fichier ----------
+const KIT=KEY+'-kit';let kit={};try{kit=JSON.parse(localStorage.getItem(KIT))||{}}catch{}
+const kitSave=o=>{kit={...kit,...o};try{localStorage.setItem(KIT,JSON.stringify(kit))}catch{}kitInfo()};
+function kitInfo(){const n=ZN.filter(z=>z.ok&&!(kit.z||[]).includes(z.id)).length;$('kit-i').textContent=!kit.t?'Aucun kit enregistré depuis cet appareil.':`Dernier kit : ${new Date(kit.t).toLocaleDateString('fr-FR')}.`+(n?` ${n>1?n+' fonds de carte n’y sont':'Un fond de carte n’y est'} pas encore.`:'')+(kit.d&&S.t>kit.t?' Vos données ont changé depuis.':'')}
+const README=(d,m)=>`KIT DE SECOURS - CARNET D'AUTONOMIE
+Créé le ${new Date().toLocaleDateString('fr-FR')}. Rien dans ce kit n'a besoin d'Internet.
+
+${self.Android?`RÉINSTALLER SUR ANDROID
+1. Ouvrez ce fichier ZIP avec l'application Fichiers du téléphone.
+2. Touchez carnet-autonomie.apk, puis autorisez l'installation.
+3. Au premier lancement, choisissez « J'ai déjà un kit » et sélectionnez ce même fichier ZIP.
+`:`Ce kit vient de la version navigateur : il ne contient pas l'application Android.
+Pour l'inclure, créez le kit depuis l'application.
+`}
+SUR ORDINATEUR
+Extrayez carnet-autonomie.html et ouvrez-le dans un navigateur.
+
+SUR IPHONE OU SANS LOGICIEL
+Ouvrez archive-survie.txt : tout le guide y est, en texte simple.
+
+CONTENU
+- ${self.Android?'carnet-autonomie.apk : l’application Android, archive comprise\n- ':''}carnet-autonomie.html : l'outil complet
+- archive-survie.txt : le guide
+${m?`- cartes : ${m} fond${m>1?'s':''} de carte\n`:''}${d?'- sauvegarde.json : vos données personnelles, NON CHIFFRÉES. Gardez ce fichier en lieu sûr.\n':''}`.replace(/\n/g,'\r\n');
+const bytes=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+let kitBusy=null;
+async function kitOut(withData){if(kitBusy)return;const Zs=[];let tot=0;for(const z of ZN.filter(z=>z.ok)){const c=count(z.b,z.z)+1;if(tot+c>60000){toast('Trop de fonds de carte pour un seul kit. Les derniers n’y seront pas.');break}tot+=c;Zs.push(z)}
+ const name=`kit-de-secours-${iso(new Date())}.zip`,data=withData?snap():'';kitBusy={t:Date.now(),d:withData,z:Zs.map(z=>z.id)};$('kit-go').disabled=true;toast('Préparation du kit…');let i=0;
+ const fill=async out=>{const Z=zipper(out);await Z.add('LISEZ-MOI.txt',enc.encode('\ufeff'+README(withData,Zs.length)));await Z.add('kit.json',js({kind:'kit-autonomie',v:1,date:iso(new Date()),zones:Zs.map((_,i)=>`cartes/${i+1}/`),data:withData}));
+  if(self.Android){const a=Android.apk();if(!a)throw Error('apk');await Z.add('carnet-autonomie.apk',bytes(a))}
+  await Z.add('carnet-autonomie.html',enc.encode(SELF));await Z.add('archive-survie.txt',enc.encode('\ufeff'+bookTxt(ARC)));if(data)await Z.add('sauvegarde.json',enc.encode(data));
+  for(const[k,z]of Zs.entries())await addMap(Z,z,`cartes/${k+1}/`,()=>{if(++i%200===0)toast(`Préparation du kit… ${Math.round(i/tot*100)} %`)});await Z.end()};
+ try{if(self.Android){const n=await natively(name,fill);if(!n)throw 0;Android.fileSave(n);return}
+  const parts=[];await fill(async u=>{parts.push(u)});const f=new Blob(parts,{type:'application/zip'});await put([name,'application/zip'],f);self.fichierFini(true)}catch{kitBusy=null;$('kit-go').disabled=false;toast('Le kit n’a pas pu être préparé. Vérifiez la place libre.')}}
+// Appelé par l'application une fois la copie écrite, vérifiée ou abandonnée.
+self.fichierFini=ok=>{$('kit-go').disabled=false;const k=kitBusy;kitBusy=null;if(ok&&k){kitSave(k);toast(self.Android?'Kit de secours enregistré.':'Kit de secours préparé. Rangez une copie hors de cet appareil.')}else if(k)toast('Le kit n’a pas été enregistré.')};
+const kitHtml=intro=>{const z=ZN.filter(z=>z.ok);return`<p>${intro}</p><ul class="recap"><li>${self.Android?'L’application et l’outil':'L’outil complet'}, avec toute l’archive</li><li>${z.length?`${some(z.length,'fond')} de carte, ${mo(z.reduce((a,b)=>a+b.size,0))}`:'Aucun fond de carte pour l’instant'}</li></ul><label class="chk pk"><input type="checkbox" value="1" checked><span>Mes données : stock, plan familial, ressources, annotations</span></label><p class="small soft">Le fichier n’est pas chiffré : qui le trouve peut lire vos données. Choisissez de préférence une carte SD ou une clé USB, car une copie sur le téléphone disparaît avec lui.</p>`};
+const kitAsk=(t,intro,no)=>ask({t,no,h:kitHtml(intro),ok:'Enregistrer le kit',yes:v=>kitOut(v.includes(1))});
+$('kit-go').onclick=()=>kitAsk('Enregistrer un kit de secours','Un seul fichier pour tout réinstaller sans Internet.');
+$('kit-in').onchange=async e=>{const f=e.target.files[0];if(f){$('ask').close();await incoming(f)}e.target.value=''};
+function welcome(){if(!self.Android||kit.vu||$('ask').open)return;kitAsk('Préparez votre kit de secours','Si le réseau tombe, ce fichier permet de réinstaller l’application, le guide et vos cartes.','Plus tard');
+ const b=document.createElement('button');b.type='button';b.className='txt';b.textContent='J’ai déjà un kit : le restaurer';b.style.paddingLeft='0';b.onclick=()=>$('kit-in').click();$('ask-x').append(b);kitSave({vu:1})}
+const kitAgain=()=>{if(self.Android&&!$('ask').open)kitAsk('Ajouter cette carte au kit de secours ?','La zone est enregistrée sur ce téléphone. Un nouveau kit la mettra aussi à l’abri.','Plus tard')};
+async function kitIn(Z){const j=JSON.parse(new TextDecoder().decode(await Z.get(Z.L.find(x=>x.n==='kit.json'))));if(j.kind!=='kit-autonomie')throw Error('kit');const M=[];let D=null;
+ for(const d of(Array.isArray(j.zones)?j.zones:[]).slice(0,500))if(/^cartes\/\d{1,4}\/$/.test(d))try{M.push(await zoneIn(Z,d))}catch{}
+ const e=Z.L.find(x=>x.n==='sauvegarde.json');if(e)try{D=clean(JSON.parse(new TextDecoder().decode(await Z.get(e))))}catch{}
+ if(!M.length&&!D){toast('Ce kit ne contient ni données ni carte à restaurer. L’archive est déjà dans l’outil.');return}
+ const same=z=>ZN.some(x=>x.ok&&x.z===z.z&&String(x.b)===String(z.b));
+ ask({t:'Restaurer ce kit ?',ok:'Restaurer',h:`<div class="keep">${D?`<label class="chk pk"><input type="checkbox" value="0" ${S.t?'':'checked'}><span>Mes données <small class="soft">${[some(D.items.length,'article'),some(D.notes.length,'ressource'),some(D.map.length,'annotation')].filter(Boolean).join(', ')}</small>${S.t?' <small class="bad">remplace celles de cet appareil</small>':''}</span></label>`:''}${M.map((z,i)=>`<label class="chk pk"><input type="checkbox" value="${i+1}" ${same(z)?'':'checked'}><span>Carte : ${esc(z.n)}${same(z)?' <small class="soft">déjà présente</small>':''}</span></label>`).join('')}</div>`,
+  yes:async v=>{if(!v.length){toast('Rien n’a été restauré.');return}const old=snap(),data=v.includes(0);if(data){S=D;save();reset();all()}const L=M.filter((_,i)=>v.includes(i+1));let bad=0;for(const[i,z]of L.entries()){toast(`Restauration des cartes… ${i+1} sur ${L.length}`);if(!await zoneAdd(Z,z))bad++}await shown(L);toast(bad?`Restauration incomplète : ${some(bad,'carte abîmée','cartes abîmées')} ou place insuffisante.`:'Kit restauré.',data?back(old):null)}})}
+
 // ---------- Choix de ce qui part ----------
 const pick={ch:new Set(ARC.map((_,i)=>i)),n:new Set(),m:new Set(),z:new Set()};
 function ask({t,h,ok,no,yes}){$('ask-t').textContent=t;$('ask-x').innerHTML=h;$('ask-y').textContent=ok;$('ask-n').textContent=no||'Annuler';$('ask-y').onclick=()=>{const c=[...$('ask-x').querySelectorAll('input:checked')].map(i=>+i.value);$('ask').close();yes(c)};if(!$('ask').open)$('ask').showModal()}
@@ -755,11 +820,12 @@ $('in-pack').onchange=async e=>{const f=e.target.files[0];if(f)await incoming(f)
 const wifi=url=>{$('wf-on').hidden=!url;$('wf-go').textContent=url?'Fermer le partage':'Ouvrir le partage';if(!url)return;$('wf-u').textContent=url;$('qr').innerHTML='';try{const q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:6,margin:18,scalable:true})}catch{/* l'adresse écrite suffit */}};
 self.wifiFerme=()=>wifi('');
 $('wf-set').onclick=()=>Android.hotspot();
-async function openWifi(){const tool=$('sh-tool').checked,Z=ZN.filter(z=>pick.z.has(z.id)),F=[];if(Z.length)toast('Préparation des fonds de carte…');for(const z of Z){const n=await native(z);if(!n){toast('Espace insuffisant pour préparer les fonds de carte.');return}F.push(n)}
+async function openWifi(){if($('wf-go').disabled)return;$('wf-go').disabled=true;try{await startWifi()}finally{$('wf-go').disabled=false}}
+async function startWifi(){const tool=$('sh-tool').checked,Z=ZN.filter(z=>pick.z.has(z.id)),F=[];if(Z.length)toast('Préparation des fonds de carte…');for(const z of Z){const n=await native(z);if(!n){toast('Espace insuffisant pour préparer les fonds de carte.');return}F.push(n)}
  const u=Android.startServer(tool?selfHtml():'',tool&&pick.ch.size?bookTxt():'',mineN()?packText():'',$('sh-app').checked,F.join('\n'));if(u)wifi(u);else toast('Aucun réseau Wi-Fi trouvé. Activez votre point d’accès, puis réessayez.')}
 $('wf-go').onclick=()=>{if(!$('wf-on').hidden){Android.stopServer();wifi('');return}if(mineN())recap('Ouvrir le partage',openWifi);else if($('sh-tool').checked||$('sh-app').checked||pick.z.size)openWifi();else toast('Cochez au moins un élément à partager.')};
 function modes(){const a=!!self.Android,c=!!self.claude?.use;
- $('w-wifi').hidden=$('sh-apk').hidden=$('l-app').hidden=$('l-tool').hidden=!a;$('zf').hidden=$('l-net').hidden=!canNet;$('mp-nn').textContent=canNet?'Pour afficher le fond, l’appareil contacte le serveur de l’IGN, qui voit la zone consultée. Décochez la case pour rester entièrement hors ligne.':'Cette page ne peut pas charger le fond détaillé. Utilisez l’application Android ou le fichier HTML, ou ajoutez un fond de carte reçu.';$('w-share').hidden=!a&&!canShare||c;$('rd-s').hidden=c&&!dlc;$('rd-s').textContent=a||canShare&&!c?'Envoyer':'Enregistrer';$('ex-pdf').hidden=c;
+ $('w-wifi').hidden=$('sh-apk').hidden=$('l-app').hidden=$('l-tool').hidden=!a;$('zf').hidden=$('l-net').hidden=!canNet;$('kit').hidden=!canNet;$('mp-nn').textContent=canNet?'Pour afficher le fond, l’appareil contacte le serveur de l’IGN, qui voit la zone consultée. Décochez la case pour rester entièrement hors ligne.':'Cette page ne peut pas charger le fond détaillé. Utilisez l’application Android ou le fichier HTML, ou ajoutez un fond de carte reçu.';$('w-share').hidden=!a&&!canShare||c;$('rd-s').hidden=c&&!dlc;$('rd-s').textContent=a||canShare&&!c?'Envoyer':'Enregistrer';$('ex-pdf').hidden=c;
  $('sh-bt').textContent=a?'Choisissez Bluetooth ou Quick Share dans le menu du téléphone. L’application est pour un autre Android, l’outil pour un ordinateur ou un Android. Pour un iPhone, envoyez le texte ou passez par le Wi-Fi.':'Choisissez Bluetooth, Quick Share ou AirDrop dans le menu du téléphone.';
  $('sh-w').textContent=a?'Tout fonctionne sans Internet, d’un téléphone à l’autre.':c?'Depuis cette page, vous pouvez enregistrer les fichiers. L’envoi par Bluetooth ou Wi-Fi se fait avec l’application Android.':canShare?'Transmettez l’outil à une personne proche, même sans Internet.':'Enregistrez un fichier, puis transmettez-le avec le partage de votre appareil. L’envoi direct par Bluetooth ou Wi-Fi se fait avec l’application Android.'}
 const dose=()=>{const v=num($('w-v').value,0),d=Math.round(v*$('w-c').value*$('w-t').value);$('w-r').textContent=v?pl(d,'goutte'):'–';$('w-m').textContent=v?`soit ${nf(d*.05,2)} mL pour ${nf(v,1)} L`:'Indiquez un volume.'};
@@ -781,7 +847,7 @@ $('rd-f').onclick=()=>{const k='a-'+ART[cur].id;S.fav=S.fav.includes(k)?S.fav.fi
 const inClaude=!!self.claude?.use,APP=self.Android,fname=()=>`autonomie-${iso(new Date())}.json`;
 $('exp').hidden=$('r-p').hidden=inClaude;
 $('exp').onclick=()=>put([fname(),'application/json'],snap());
-$('where').textContent='Vos données restent dans ce navigateur, sur cet appareil. Effacer l’historique peut les supprimer : exportez une copie après chaque gros changement.';
+$('where').textContent=APP?'Vos données restent dans l’application, sur ce téléphone. La désinstaller les efface : gardez un kit de secours à jour.':'Vos données restent dans ce navigateur, sur cet appareil. Effacer l’historique peut les supprimer : exportez une copie après chaque gros changement.';
 
 // Version en ligne : copie privée liée au compte. Le fichier local n'exécute rien de tout ceci.
 async function online(){
@@ -800,7 +866,7 @@ async function online(){
 
 try{const j=localStorage.getItem(KEY);if(j)S=clean(JSON.parse(j))}catch{}
 try{online$=localStorage.getItem(KEY+'-net')!=='0'}catch{}$('mp-net').checked=online$;
-reset();bar();all();dose();modes();zones();
+reset();bar();all();dose();modes();zones().then(welcome);
 const FD=['f-pre','f-n','f-c','f-q','f-v','f-e','f-p','n-t','n-u','n-x'],hot=self.claude?.hot;
 hot?.snapshot?.(()=>({S,edit,f:FD.map(i=>$(i).value)}));
 hot?.ready?.(d=>{if(!d?.S)return;try{const r=clean(d.S);if(r.t>=S.t)S=r}catch{}all();edit=d.edit;d.f?.forEach((v,i)=>$(FD[i]).value=v??'');unit();if(edit){$('f-ok').textContent='Enregistrer';$('f-x').hidden=false}});

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.*;
 import android.print.*;
+import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.view.WindowManager;
 import android.util.Base64;
@@ -24,6 +25,7 @@ public final class MainActivity extends Activity {
   private WebView web;
   private ValueCallback<Uri[]> picker;
   private String toSave, received;
+  private File toCopy;
   private OutputStream writing;
   private GeolocationPermissions.Callback gps;
   private boolean ready;
@@ -112,6 +114,16 @@ public final class MainActivity extends Activity {
     if (code == PICK && picker != null) { picker.onReceiveValue(u == null ? null : new Uri[] {u}); picker = null; }
     if (code == SAVE) {
       final String t = toSave; toSave = null;
+      final File f = toCopy; toCopy = null;
+      if (f != null) new Thread(() -> {
+        boolean ok = false;
+        if (u != null) try (InputStream in = new FileInputStream(f); OutputStream o = getContentResolver().openOutputStream(u, "wt")) { copy(in, o); o.flush(); ok = true; } catch (IOException | RuntimeException e) { ok = false; }
+        // Relit la copie : une clé retirée trop tôt ou pleine ne doit pas passer pour un succès.
+        if (ok) try (InputStream a = new FileInputStream(f); InputStream b = getContentResolver().openInputStream(u)) { ok = same(a, b); } catch (IOException | RuntimeException e) { ok = false; }
+        if (!ok && u != null) try { DocumentsContract.deleteDocument(getContentResolver(), u); } catch (Exception ignored) {}
+        f.delete();
+        final boolean r = ok; runOnUiThread(() -> { if (web != null) web.evaluateJavascript("fichierFini(" + r + ")", null); });
+      }).start();
       if (u != null && t != null) try (OutputStream o = getContentResolver().openOutputStream(u, "wt")) { o.write(t.getBytes(StandardCharsets.UTF_8)); say("Fichier enregistré."); }
       catch (IOException | RuntimeException e) { say("Enregistrement impossible."); }
     }
@@ -122,6 +134,11 @@ public final class MainActivity extends Activity {
   }
   @Override protected void onDestroy() { stopServer(); web.destroy(); web = null; super.onDestroy(); }
 
+  private static int fill(InputStream in, byte[] b) throws IOException { int n = 0, r; while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r; return n; }
+  private static boolean same(InputStream a, InputStream b) throws IOException {
+    byte[] x = new byte[65536], y = new byte[65536];
+    while (true) { int n = fill(a, x), m = fill(b, y); if (n != m) return false; for (int i = 0; i < n; i++) if (x[i] != y[i]) return false; if (n < x.length) return true; }
+  }
   private static void copy(InputStream in, OutputStream o) throws IOException { byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); }
   private void say(String t) { Toast.makeText(this, t, Toast.LENGTH_LONG).show(); }
   private void launch(Intent i) { try { startActivity(i); } catch (ActivityNotFoundException e) { say("Aucune application ne peut ouvrir ceci."); } }
@@ -167,9 +184,21 @@ public final class MainActivity extends Activity {
     }
     private File made(String name) { File f = new File(ShareProvider.dir(MainActivity.this), new File(name).getName()); return f.getName().endsWith(".zip") && f.isFile() ? f : null; }
     @JavascriptInterface public void fileShare(String name) { File f = made(name); if (f != null) send(f, "application/zip"); }
+    @JavascriptInterface public void fileSave(String name) {
+      final File f = made(name);
+      runOnUiThread(() -> {
+        toCopy = f; toSave = null;
+        try { if (f == null) throw new ActivityNotFoundException(); startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, name), SAVE); }
+        catch (ActivityNotFoundException e) { toCopy = null; web.evaluateJavascript("fichierFini(false)", null); }
+      });
+    }
+    /** L'application elle-même, pour le kit de secours. */
+    @JavascriptInterface public String apk() {
+      try (InputStream in = new FileInputStream(getApplicationInfo().sourceDir)) { ByteArrayOutputStream o = new ByteArrayOutputStream(); copy(in, o); return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP); } catch (IOException e) { return ""; }
+    }
     @JavascriptInterface public void save(String name, String mime, String text) {
       runOnUiThread(() -> {
-        toSave = text;
+        toSave = text; toCopy = null;
         try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, name), SAVE); }
         catch (ActivityNotFoundException e) { say("Aucun gestionnaire de fichiers."); }
       });

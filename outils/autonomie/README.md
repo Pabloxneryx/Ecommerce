@@ -19,6 +19,9 @@ Indépendant de la boutique Nocéa : il n'est ni compilé ni déployé avec elle
 - Un partage Wi-Fi ouvert est une copie figée : changer un choix le ferme.
 - Ce qui est reçu est validé, puis la personne choisit élément par élément ce qu'elle garde.
 
+## Kit de secours
+Proposé au premier lancement de l'application, puis après chaque zone enregistrée. Un ZIP ordinaire : APK, HTML, archive en texte, `cartes/N/`, `sauvegarde.json` (facultatif, non chiffré), `LISEZ-MOI.txt`. L'application relit la copie écrite avant d'annoncer la réussite, et restaure le tout depuis ce même fichier.
+
 ## Carte
 - Fond : Plan IGN (`data.geopf.fr`, sans clé, Licence Ouverte), chargé tuile par tuile. C'est la seule connexion Internet de l'application, et elle se désactive.
 - Zones hors ligne : IndexedDB `autonomie-carte`, tuiles recomprimées en WebP (environ 17 Ko), 8 000 au plus par zone.

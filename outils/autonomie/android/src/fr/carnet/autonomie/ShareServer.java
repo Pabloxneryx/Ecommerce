@@ -103,7 +103,7 @@ final class ShareServer {
     for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
       if (!n.isUp() || n.isLoopback() || n.isPointToPoint()) continue;
       String name = n.getName().toLowerCase(Locale.ROOT);
-      if (name.matches("(rmnet|ccmni|pdp|tun|ppp|v4-|dummy|clat).*")) continue;
+      if (name.matches(".*(rmnet|ccmni|pdp|wwan|radio|seth).*|(tun|ppp|v4-|dummy|clat|ipsec).*")) continue;
       int sc = name.matches("(ap|swlan|softap|wlan1|wlan2).*") ? 3 : name.startsWith("wlan") ? 2 : 1;
       for (InetAddress a : Collections.list(n.getInetAddresses())) if (a instanceof Inet4Address && a.isSiteLocalAddress() && sc > score) { best = a; score = sc; }
     }
