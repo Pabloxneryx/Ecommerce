@@ -38,6 +38,8 @@ public final class MainActivity extends Activity {
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
     s.setDomStorageEnabled(true);
+    // OpenFreeMap demande que l'application se nomme.
+    s.setUserAgentString(s.getUserAgentString() + " CarnetAutonomie/1.2");
     s.setAllowFileAccess(false);
     s.setAllowContentAccess(false);
     web.addJavascriptInterface(new Bridge(), "Android");
@@ -46,17 +48,17 @@ public final class MainActivity extends Activity {
         Uri u = r.getUrl();
         if ("blob".equals(u.getScheme()) || "data".equals(u.getScheme())) return null;
         String p = u.getPath();
-        if (HOST.equals(u.getHost()) && p != null && p.matches("/(index\\.html|qr\\.js)")) try {
-          return new WebResourceResponse(p.endsWith("html") ? "text/html" : "text/javascript", "utf-8", getAssets().open(p.substring(1)));
+        if (HOST.equals(u.getHost()) && p != null && p.matches("/(index\\.html|qr\\.js|poi/[a-z0-9_]+\\.bin)")) try {
+          return new WebResourceResponse(p.endsWith("html") ? "text/html" : p.endsWith("bin") ? "application/octet-stream" : "text/javascript", p.endsWith("bin") ? null : "utf-8", getAssets().open(p.substring(1)));
         } catch (IOException ignored) {}
-        // Seule sortie vers Internet : les images du fond de carte, si la page les demande.
-        if ("https".equals(u.getScheme()) && TUILES.equals(u.getHost()) && "/wmts".equals(p) && "GET".equals(r.getMethod()) && !r.isForMainFrame()) return null;
+        // Seule sortie vers Internet : le fond de carte et le relief, si la page les demande.
+        if ("https".equals(u.getScheme()) && p != null && (TUILES.equals(u.getHost()) && "/wmts".equals(p) || "tiles.openfreemap.org".equals(u.getHost()) && p.startsWith("/planet") || "s3.amazonaws.com".equals(u.getHost()) && p.startsWith("/elevation-tiles-prod/terrarium/")) && "GET".equals(r.getMethod()) && !r.isForMainFrame()) return null;
         return new WebResourceResponse("text/plain", "utf-8", 404, "Hors ligne", null, new ByteArrayInputStream(new byte[0]));
       }
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
         Uri u = r.getUrl();
         if (HOST.equals(u.getHost())) return false;
-        if ("https".equals(u.getScheme()) || "http".equals(u.getScheme())) launch(new Intent(Intent.ACTION_VIEW, u));
+        if ("https".equals(u.getScheme()) || "http".equals(u.getScheme()) || "geo".equals(u.getScheme())) launch(new Intent(Intent.ACTION_VIEW, u));
         return true;
       }
     });

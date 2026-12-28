@@ -8,8 +8,11 @@ cd "$(dirname "$0")"
 node ../build.mjs
 rm -rf out && mkdir -p out/classes
 cp ../index.html assets/index.html
+# Points utiles d'Europe : produits par carte/points.py, trop volumineux pour le dépôt.
+[ -f ../carte/poi/info.bin ] || { echo "Lancez d'abord carte/points.py" >&2; exit 1; }
+rm -rf assets/poi && cp -r ../carte/poi assets/poi
 "$BT/aapt2" compile --dir res -o out/res.zip
-"$BT/aapt2" link -o out/base.apk -I "$PF/android.jar" --manifest AndroidManifest.xml -A assets out/res.zip
+"$BT/aapt2" link -0 .bin -o out/base.apk -I "$PF/android.jar" --manifest AndroidManifest.xml -A assets out/res.zip
 javac -nowarn -source 8 -target 8 -Xlint:-options -bootclasspath "$PF/android.jar:$BT/core-lambda-stubs.jar" -d out/classes src/fr/carnet/autonomie/*.java
 "$BT/d8" --release --min-api 24 --lib "$PF/android.jar" --output out $(find out/classes -name '*.class')
 (cd out && zip -qj base.apk classes.dex)
