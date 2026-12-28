@@ -543,9 +543,11 @@ const unit=()=>{const c=$('f-c').value;$('f-vl').hidden=c==='misc';$('f-vt').tex
 const reset=()=>{edit=null;$('f').reset();$('f-q').value=1;$('f-ok').textContent='Ajouter';$('f-more').hidden=false;$('f-del').hidden=true;$('f-pl').hidden=false;$('fd-t').textContent='Ajouter un article';unit()};let more=false;
 $('f-pre').onchange=e=>{const p=PRE[e.target.value];if(p){$('f-n').value=p[0];$('f-c').value=p[1];$('f-v').value=p[2];unit()}};
 $('f-c').onchange=unit;$('f-x').onclick=()=>$('fd').close();$('fd').addEventListener('close',reset);$('f-more').onclick=()=>{more=true;if($('f').reportValidity())$('f').requestSubmit?$('f').requestSubmit():$('f-ok').click();more=false};$('f-del').onclick=()=>{const j=snap();S.items=S.items.filter(i=>i.id!==edit);save();$('fd').close();render();toast('Article supprimé.',back(j))};
+// Exemple jamais modifié : le premier ajout le remplace au lieu de s'y mélanger.
+const intact=()=>{const k=L=>L.map(i=>i.n+'|'+i.q).sort().join();return S.sample&&k(S.items)===k(fresh().items)};
 $('f').onsubmit=e=>{e.preventDefault();const o={n:$('f-n').value.trim(),c:$('f-c').value,q:num($('f-q').value,1),v:$('f-c').value==='misc'?0:num($('f-v').value,0),e:$('f-e').value,p:$('f-p').value.trim()};
- if(!o.n)return;const x=S.items.find(i=>i.id===edit);if(x)Object.assign(x,o);else S.items.push({id:uid(),...o});
- save();const nx=more&&!x;reset();render();if(nx){$('f-m').textContent=`« ${o.n} » ajouté. Vous pouvez saisir le suivant.`;$('f-n').focus();return}$('fd').close();toast(x?'Article modifié.':'Article ajouté.')};
+ if(!o.n)return;const x=S.items.find(i=>i.id===edit),ex=!x&&intact(),j=snap();if(x)Object.assign(x,o);else{if(ex){S.items=[];S.sample=false}S.items.push({id:uid(),...o})}
+ save();const nx=more&&!x;reset();render();if(nx){$('f-m').textContent=`« ${o.n} » ajouté. Vous pouvez saisir le suivant.`;$('f-n').focus();return}$('fd').close();ex?toast('Votre article remplace le stock d’exemple.',back(j)):toast(x?'Article modifié.':'Article ajouté.')};
 const editing=()=>{$('f-ok').textContent='Enregistrer';$('f-more').hidden=true;$('f-del').hidden=false;$('f-pl').hidden=true;$('f-m').textContent='';$('fd-t').textContent='Modifier l’article';if(!$('fd').open)$('fd').showModal();$('f-ok').focus({preventScroll:true})};
 $('list').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const x=S.items.find(i=>i.id===b.dataset.i),a=b.dataset.a;if(!x)return;
  if(a==='edit'){edit=x.id;$('f-pre').value='';for(const k of['n','c','q','v','e','p'])$('f-'+k).value=x[k];unit();editing();return}
@@ -1094,12 +1096,12 @@ function fiche(id){aller('ressources');$('r-q').value='';$('r-t').value='';cards
 const sens=i=>{$('sh-in').hidden=!i;$('sh-out').hidden=i;$('sg-i').setAttribute('aria-pressed',i);$('sg-o').setAttribute('aria-pressed',!i)};$('sg-i').onclick=()=>sens(true);$('sg-o').onclick=()=>sens(false);
 $('hh-b').onclick=()=>$('hh').showModal();
 // À faire : tiré de vos données, chaque ligne mène au bon écran.
-function todo(){const s=S.set,g=gapRows(),ex=S.items.filter(i=>left(i.e)<0).length,so=S.items.filter(i=>left(i.e)>=0&&left(i.e)<=60).length,on=S.bag.filter(b=>b.on).length,T=[];
+function todo(){const s=S.set,g=gapRows(),ex=S.items.filter(i=>left(i.e)<0).length,so=S.items.filter(i=>left(i.e)>=0&&left(i.e)<=60).length,on=S.bag.filter(b=>b.on).length,demo=intact(),T=[];
  $('hh-n').textContent=[some(s.ad,'adulte'),some(s.en,'enfant')].filter(Boolean).join(', ')+`, objectif ${pl(s.goal,'jour')}`;
  if(S.sample)T.push(['stock','Saisir vos réserves','Le stock affiché est un exemple']);
- if(ex)T.push(['soon',ex>1?`Remplacer ${ex} articles périmés`:'Remplacer un article périmé','Ils ne comptent plus dans votre autonomie'.replace('Ils ne comptent',ex>1?'Ils ne comptent':'Il ne compte'),1]);
- if(so)T.push(['soon',so>1?`Consommer ${so} articles bientôt périmés`:'Consommer un article bientôt périmé','Dans les 60 jours']);
- if(g.length)T.push(['achats',`Compléter pour tenir ${pl(s.goal,'jour')}`,g.map(x=>x.t+' '+x.g).join(', ')]);
+ if(ex&&!demo)T.push(['soon',ex>1?`Remplacer ${ex} articles périmés`:'Remplacer un article périmé','Ils ne comptent plus dans votre autonomie'.replace('Ils ne comptent',ex>1?'Ils ne comptent':'Il ne compte'),1]);
+ if(so&&!demo)T.push(['soon',so>1?`Consommer ${so} articles bientôt périmés`:'Consommer un article bientôt périmé','Dans les 60 jours']);
+ if(g.length&&!demo)T.push(['achats',`Compléter pour tenir ${pl(s.goal,'jour')}`,g.map(x=>x.t+' '+x.g).join(', ')]);
  if(on<S.bag.length)T.push(['sac','Préparer le sac d’évacuation',`${on} sur ${S.bag.length} prêts`]);
  if(canNet&&!ZN.some(z=>z.ok))T.push(['maps','Enregistrer la carte de votre région','Tant que vous avez Internet']);
  if(!Object.values(S.plan).some(v=>v&&v.trim()))T.push(['plan','Remplir le plan du foyer','Lieu de rendez-vous, contacts, consignes']);
