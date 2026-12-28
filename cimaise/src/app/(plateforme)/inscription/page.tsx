@@ -12,7 +12,7 @@ export default async function Page() {
   return (
     <div className="wrap narrow page">
       <h1>Créer mon site</h1>
-      <p className="lead">Votre site reste un brouillon tant que vous ne le mettez pas en ligne.</p>
+      <p className="lead">C&apos;est gratuit pour le moment, sans carte bancaire. Votre site reste un brouillon tant que vous ne le mettez pas en ligne.</p>
       <SignUpForm address={siteUrl("*").replace(/^https?:\/\//, "")} />
       <p>Déjà un compte ? <Link href="/connexion">Se connecter</Link></p>
     </div>

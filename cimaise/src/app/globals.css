@@ -46,6 +46,7 @@ body > main { flex: 1; }
 .hero-text { padding-block: clamp(48px, 8vw, 104px); }
 .hero h1 { font-size: clamp(2.3rem, 4.5vw, 3.7rem); line-height: 1; }
 .hero p { font-size: 1.15rem; line-height: 1.5; margin: 0 0 28px; max-width: 34em; }
+.hero .actions { margin-bottom: 14px; } .hero .free { font-size: 1rem; margin: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .hang { display: grid; grid-template-columns: 1.15fr 1.1fr .8fr; gap: clamp(14px, 2.2vw, 34px); padding-bottom: 60px; align-items: start; }
 .hang figure { margin: 0; position: relative; padding-top: var(--drop); }

@@ -18,6 +18,7 @@ const PAGES: Record<string, { title: string; sections: [string, string][] }> = {
     title: "Conditions d'utilisation",
     sections: [
       ["Le service", `${config.name} permet aux artistes visuels de créer et d'héberger un site présentant leurs œuvres.`],
+      ["Prix", "Le service est actuellement gratuit et sans commission. S'il devenait payant, les artistes en seraient informés à l'avance par e-mail et resteraient libres de refuser : aucune somme n'est due sans accord explicite."],
       ["Vos œuvres restent les vôtres", `Vous conservez tous vos droits. Vous autorisez ${config.name} à stocker, redimensionner et afficher vos images et vos textes sur votre site et dans les pages Artistes et Œuvres, uniquement pour faire fonctionner le service et tant qu'ils sont en ligne.`],
       ["Ce que vous publiez", "Vous garantissez être l'auteur des œuvres présentées ou disposer des droits nécessaires. Les contenus illégaux, contrefaisants ou haineux sont interdits. Un site qui enfreint ces règles peut être suspendu ; vous pouvez contester cette décision en nous écrivant."],
       ["Ventes", `Les prix affichés sont indiqués par les artistes. Les ventes se concluent directement entre l'artiste et l'acheteur ; ${config.name} n'y participe pas.`],

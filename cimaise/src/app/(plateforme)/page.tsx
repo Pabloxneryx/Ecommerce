@@ -7,6 +7,7 @@ import { demoWorks } from "@/lib/demo";
 import { formatSize } from "@/lib/options";
 
 const FAQ: [string, string][] = [
+  ["Combien ça coûte ?", "Rien pour le moment : créer et héberger votre site est gratuit, sans carte bancaire et sans commission sur vos ventes. Si une offre payante voit le jour, vous serez prévenu avant et rien ne vous sera facturé sans votre accord."],
   ["Est-ce que je garde mes droits ?", "Oui. Vous restez propriétaire de vos œuvres et de vos images. Vous nous autorisez seulement à les afficher sur votre site et dans les pages Artistes et Œuvres, tant qu'elles sont en ligne."],
   ["Faut-il savoir faire un site ?", "Non. Vous remplissez une fiche par œuvre et vous choisissez un accrochage, une couleur de mur et des caractères. L'aperçu se met à jour pendant que vous réglez."],
   ["Puis-je vendre mes œuvres ?", "Vous pouvez afficher un prix et un état : disponible, réservée, vendue ou hors vente. Les personnes intéressées vous écrivent depuis la fiche, et la vente se conclut directement entre vous."],
@@ -24,6 +25,7 @@ export default async function Home() {
             <h1>Vos œuvres méritent un mur à elles</h1>
             <p>{config.name} héberge le site des peintres, photographes, sculpteurs, graveurs et de tous les artistes visuels. Accrochez vos œuvres, choisissez la couleur du mur, ouvrez au public.</p>
             <p className="actions"><Link href="/inscription" className="btn">Créer mon site</Link><Link href="/oeuvres" className="btn ghost">Voir les œuvres</Link></p>
+            <p className="free">Gratuit pour le moment, sans carte bancaire.</p>
           </div>
           <div className="hang">
             {demoWorks.slice(0, 3).map((w) => (
