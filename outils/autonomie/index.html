@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Carnet d'autonomie</title>
-<meta name="claude:search" content="Outil de préparation pour survivalistes : calcule combien de jours un foyer tient avec ses réserves d'eau, de nourriture, de gaz et d'énergie, et ce qui manque en premier. On y tient son stock avec dates limites, sa liste d'achats, son sac d'évacuation pesé, un calculateur de traitement de l'eau et un plan familial. Panneaux de randonnée noirs sur fond jaune. Autres noms : inventaire prepper, kit 72 heures.">
+<meta name="claude:search" content="Outil de préparation pour survivalistes : calcule combien de jours un foyer tient avec ses réserves d'eau, de nourriture, de gaz et d'énergie, et ce qui manque en premier. On y tient son stock avec dates limites, sa liste d'achats, son sac d'évacuation pesé, un calculateur de traitement de l'eau, une banque de fiches de survie sourcées avec recherche et favoris, et un plan familial. Panneaux de randonnée noirs sur fond jaune. Autres noms : inventaire prepper, kit 72 heures.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#15170f);--ink:light-dark(#14140f,#f4f2e6);--soft:light-dark(#5a584c,#b9b6a3);--line:light-dark(#d9d6c8,#3b3e30);--field:light-dark(#fff,#20231a);--tint:light-dark(#fff3bd,#2a2b18);--sign:light-dark(#ffcf0a,#edbd00);--red:light-dark(#c8181e,#ff7a70);--k:#14140f}
@@ -37,6 +37,13 @@ button{width:auto;cursor:pointer;font-weight:600;padding-inline:16px}button.go{b
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.go{background:var(--sign);color:var(--k)}}
 button.txt{border:0;background:none;text-decoration:underline;padding-inline:6px}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#cards{columns:2 380px;column-gap:48px;margin-top:8px}
+#cards details,#mine li{break-inside:avoid;margin:0;border-top:1px solid var(--line)}
+#cards summary{display:flex;gap:12px;align-items:center;min-height:56px;padding:8px 0;font-size:18px;list-style:none}#cards summary::-webkit-details-marker{display:none}
+#cards summary::before{content:"+";font-size:24px;font-weight:800;width:18px;flex:none;color:var(--red)}#cards details[open] summary::before{content:"−"}
+#cards summary small{display:block;font-weight:400;color:var(--soft);font-size:14px}#cards .body{padding:0 0 18px 30px}#cards .no{margin-top:10px}
+#links{columns:2 340px;column-gap:48px}#links li{break-inside:avoid;padding:9px 0;border-top:1px solid var(--line)}#links a{font-weight:600}
+#mine li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;align-items:start}#mine p{white-space:pre-wrap;overflow-wrap:anywhere}#mine a{overflow-wrap:anywhere}
 details{margin-top:14px}summary{cursor:pointer;font-weight:600;padding:10px 0}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 form.add{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;align-items:end;margin:20px 0}
@@ -60,12 +67,12 @@ ol{margin:0;padding-left:1.3em}ol li{padding:5px 0 5px 4px}
 [hidden]{display:none!important}
 a{color:inherit}
 @media(max-width:680px){#list li{grid-template-columns:minmax(0,1fr) 152px}#list .act{justify-self:end}form.add .wide{grid-column:1/-1}}
-@media print{nav,form,button,details,.noprint,#toast{display:none!important}.band{padding:12px 0}}
+@media print{body.fiches .band:not(#ressources),body.fiches .noprint,body.fiches #ressources .soft.intro{display:none!important}body.fiches #cards details{display:block!important}body.fiches #cards button{display:none!important}nav,form,button,body:not(.fiches) details,.noprint,#toast{display:none!important}.band{padding:12px 0}}
 </style>
 </head>
 <body>
 <header class="band sign"><div class="in">
-  <div class="top"><h1>Carnet d'autonomie</h1><nav aria-label="Sections"><a href="#stock">Stock</a><a href="#achats">Achats</a><a href="#sac">Sac</a><a href="#eau">Eau</a><a href="#plan">Plan</a><a href="#sauvegarde">Sauvegarde</a></nav></div>
+  <div class="top"><h1>Carnet d'autonomie</h1><nav aria-label="Sections"><a href="#stock">Stock</a><a href="#achats">Achats</a><a href="#sac">Sac</a><a href="#eau">Eau</a><a href="#ressources">Ressources</a><a href="#plan">Plan</a><a href="#sauvegarde">Sauvegarde</a></nav></div>
   <p id="big" aria-live="polite"></p><p id="sub"></p>
   <div class="arrows" id="arrows"></div>
   <p class="small" id="goalnote"></p>
@@ -138,7 +145,25 @@ a{color:inherit}
   </div>
   <p class="small" style="margin-top:20px">Sources : <a href="https://www.cdc.gov/water-emergency/about/index.html">CDC</a>, <a href="https://www.epa.gov/ground-water-and-drinking-water/emergency-disinfection-drinking-water">EPA</a>.</p>
 </div></section>
-<section class="band" id="plan"><div class="in">
+<section class="band" id="ressources"><div class="in">
+  <h2>Banque de ressources</h2>
+  <p class="soft intro">Des fiches courtes, lisibles sans réseau. Elles ne remplacent ni les secours ni une formation : apprenez les gestes avec une association agréée.</p>
+  <div class="row noprint" style="margin:18px 0 6px">
+    <label style="flex:2 1 220px">Chercher une situation<input id="r-q" type="search" placeholder="brûlure, inondation, froid…"></label>
+    <label style="flex:1 1 160px">Thème<select id="r-t"></select></label>
+    <button type="button" id="r-p" style="align-self:end">Imprimer ces fiches</button>
+  </div>
+  <p id="r-n" class="small soft" aria-live="polite"></p>
+  <div id="cards"></div>
+  <div class="noprint">
+  <h3 style="margin-top:36px">Sites officiels à consulter tant que le réseau fonctionne</h3>
+  <ul id="links"></ul>
+  <h3 style="margin-top:36px">Mes ressources</h3>
+  <p class="soft">Vos liens, fréquences radio, points d'eau repérés, notes de terrain.</p>
+  <form class="add" id="nf" style="margin:14px 0"><label class="wide">Titre<input id="n-t" required maxlength="100" autocomplete="off"></label><label class="wide">Lien (facultatif)<input id="n-u" type="url" maxlength="500" pattern="https?://.*" placeholder="https://" autocomplete="off"></label><label style="grid-column:1/-1">Note<textarea id="n-x" maxlength="3000"></textarea></label><div><button class="go">Ajouter</button></div></form>
+  <ul id="mine"></ul></div>
+</div></section>
+<section class="band tint" id="plan"><div class="in">
   <h2>Le plan du foyer</h2><p class="soft">À remplir ensemble, puis à recopier sur papier dans chaque sac.</p>
   <div class="cols"><div style="display:grid;gap:14px" id="pf"></div>
   <div><h3>Numéros d'urgence en France</h3><dl class="tel"><dt>112</dt><dd>Urgences, dans toute l'Union européenne</dd><dt>15</dt><dd>SAMU</dd><dt>18</dt><dd>Pompiers</dd><dt>17</dt><dd>Police, gendarmerie</dd><dt>114</dt><dd>Par SMS, si vous êtes sourd, malentendant ou ne pouvez pas parler</dd><dt>196</dt><dd>Secours en mer</dd></dl>
@@ -164,13 +189,48 @@ const MISS={eau:"L'eau manque",food:'La nourriture manque',fuel:'Le feu pour cui
 const PRE=[['Pack de 6 × 1,5 L','eau',9],['Jerrican 20 L','eau',20],['Riz 1 kg','food',3500],['Pâtes 1 kg','food',3500],['Lentilles sèches 1 kg','food',3300],["Flocons d'avoine 500 g",'food',1850],['Huile 1 L','food',8100],['Miel 500 g','food',1600],['Conserve de plat cuisiné 840 g','food',900],['Sardines à l’huile 125 g','food',250],['Beurre de cacahuète 350 g','food',2100],['Cartouche de gaz 230 g','fuel',90],['Batterie externe 20 000 mAh','wh',74],['Station électrique 500 Wh','wh',500],['Trousse de secours','misc',0],['Médicaments','misc',0]];
 const BAG=[['Eau, 2 L',2000],['Pastilles de désinfection de l’eau',20],['Nourriture prête à manger',900],['Trousse de premiers secours',400],['Médicaments et ordonnances',150],['Lampe frontale et piles',120],['Radio à piles',250],['Batterie externe et câble',380],['Couteau multifonction',150],['Briquet ou allumettes',30],['Vêtements chauds et de pluie',1300],['Couverture de survie',60],['Sac de couchage',1200],['Hygiène et papier toilette',300],['Copies des papiers, pochette étanche',100],['Argent liquide',30],['Double des clés',60],['Sifflet',15],['Lunettes de secours',50],['Carte papier de la région',90]];
 const PLAN=[['meet','Point de rendez-vous près de la maison'],['far','Point de repli hors du quartier'],['who','Contact hors de la région, avec son numéro'],['cut','Où couper l’eau, le gaz et l’électricité'],['med','Traitements, allergies, besoins particuliers']];
+const SRC={psc:['Guide PSC, Ufolep, 2026','https://thema.ufolep.org/secourisme/secourisme_d/data_1/pdf/ps/pscguidetechniquejuin26.v1.pdf'],
+tr:['Guide « Tous responsables », SGDSN','https://www.ecologie.gouv.fr/sites/default/files/documents/SGDSN_Guide_Tous%20responsables.pdf'],
+stock:['CDC, réserve d’eau','https://www.cdc.gov/water-emergency/about/how-to-create-and-store-an-emergency-water-supply.html'],eau:['CDC, eau en urgence','https://www.cdc.gov/water-emergency/about/index.html'],
+froid:['CDC, hypothermie','https://www.cdc.gov/winter-weather/prevention/index.html'],elec:['Ready.gov, coupures','https://www.ready.gov/power-outages'],frigo:['CDC, aliments','https://www.cdc.gov/food-safety/foods/keep-food-safe-after-emergency.html'],
+rad:['Ready.gov, radiations','https://www.ready.gov/radiation'],chaud:['Santé.fr','https://www.sante.fr/deshydratation-et-coup-de-chaleur'],vip:['FFRandonnée','https://www.ffrandonnee.fr/s-informer/sante/que-faire-en-cas-de-morsure-de-vipere'],
+champ:['Anses','https://www.anses.fr/fr/content/intoxications-liees-la-cueillette-de-champignons-restez-vigilants'],mont:['FFME','https://www.ffme.fr/wp-content/uploads/2019/06/alerter.pdf'],alp:['Deuter, SOS en montagne','https://www.deuter.com/ch-fr/urgence-montagne-sos'],
+lat:['Normes d’assainissement d’urgence, IFRC','https://wash.ifrc.org/wp-content/uploads/2025/06/FSM-TWiG-Sanitation-Quality-Standards-for-Emergencies_JULY2021.pdf']};
+// [id, thème, titre, mots-clés, étapes, à ne pas faire, source ('' = pratique générale, sans source officielle)]
+const R=[
+['coeur','Secours','Arrêt cardiaque','massage rcp défibrillateur inconscient ne respire pas',['La personne ne réagit pas et ne respire pas, ou anormalement : faites appeler le 15 ou le 112 et chercher un défibrillateur.','Comprimez le milieu de la poitrine, bras tendus : environ 5 cm chez l’adulte, sans dépasser 6 cm.','Rythme : 100 à 120 par minute. Si vous savez faire le bouche-à-bouche, alternez 30 compressions et 2 insufflations.','Allumez le défibrillateur dès qu’il arrive et suivez sa voix.'],'Ne vous arrêtez pas avant le relais des secours ou la reprise de la respiration.','psc'],
+['sang','Secours','Hémorragie','saignement garrot plaie sang blessure',['Appuyez fort directement sur la plaie, main protégée par un gant ou un sac plastique.','Allongez la personne et appelez le 15 ou le 112. Maintenez la pression.','Si la compression d’un bras ou d’une jambe échoue ou est impossible, posez un garrot : lien large de 3 à 5 cm, non élastique, 5 à 7 cm au-dessus de la plaie, jamais sur une articulation.','Serrez avec une barre jusqu’à l’arrêt du saignement, même si c’est très douloureux. Laissez le garrot visible.'],'Ne retirez jamais un garrot sans avis médical.','psc'],
+['etouf','Secours','Étouffement','avaler obstruction claques heimlich nourrisson bébé',['La personne ne peut plus parler, tousser ni respirer : penchez-la en avant.','Donnez 1 à 5 claques vigoureuses entre les omoplates.','Sans effet : 1 à 5 compressions, au creux de l’estomac chez l’adulte et l’enfant, sur la poitrine chez le nourrisson, ou si le ventre ne peut pas être encerclé (fin de grossesse, obésité).','Répétez le cycle. Si elle perd connaissance, appelez les secours et commencez le massage cardiaque.'],'Si elle tousse ou parle encore, ne tapez pas : encouragez-la à tousser.','psc'],
+['pls','Secours','Inconscient qui respire','pls position latérale de sécurité malaise évanoui connaissance',['Basculez doucement la tête en arrière, menton élevé, et vérifiez la respiration pendant 10 secondes au plus.','Elle respire et il n’y a pas eu de choc : mettez-la sur le côté.','Après un choc ou une cause inconnue : laissez-la sur le dos.','Appelez le 15 ou le 112, couvrez-la et surveillez sa respiration en continu.'],'Si la respiration s’arrête ou devient anormale, commencez le massage cardiaque.','psc'],
+['brul','Secours','Brûlure','feu chaud cloque chimique électrique',['Refroidissez tout de suite à l’eau courante tempérée, à faible pression : au moins 10 minutes, idéalement 20.','Retirez bijoux et vêtements s’ils ne collent pas à la peau.','Brûlure grave : appelez le 15 ou le 112 et n’appliquez aucun produit.','Brûlure simple : pansement stérile ou film alimentaire, puis avis médical, surtout pour un enfant.','Produit chimique : rincez abondamment en retirant les vêtements sous l’eau.'],'Ne percez pas les cloques. Brûlure électrique : ne touchez pas la victime avant d’avoir coupé le courant.','psc'],
+['froid','Secours','Hypothermie','froid gelure frissons hiver neige',['Signes : frissons, épuisement, confusion, gestes maladroits, parole pâteuse, somnolence. Un corps mouillé se refroidit même quand il ne gèle pas.','Appelez le 15 ou le 112, surtout si la température est sous 35 °C.','Amenez la personne au chaud ou à l’abri et retirez les vêtements mouillés.','Réchauffez-la sous des couches sèches de couvertures et de vêtements.'],'Ne la laissez pas seule : elle peut ne pas se rendre compte de son état.','froid'],
+['chaud','Secours','Coup de chaleur','canicule insolation déshydratation soleil été',['Signes après une exposition à la chaleur : confusion, propos incohérents, démarche instable, convulsions, perte de connaissance.','C’est une urgence vitale : appelez le 15 ou le 112.','Mettez la personne à l’ombre, retirez ses vêtements, mouillez-la largement et ventilez-la.','Si elle est bien consciente, faites-la boire par petites gorgées.'],'Ne donnez ni aspirine, ni ibuprofène, ni paracétamol. Une peau en sueur n’exclut pas le coup de chaleur.','chaud'],
+['vip','Secours','Morsure de vipère','serpent venin morsure',['Appelez le 15 ou le 112.','Asseyez la personne, calme et immobile. Immobilisez le membre mordu.','Retirez bagues, bracelets et montre avant que le membre gonfle.','Nettoyez la plaie sans alcool.'],'Ni garrot, ni incision, ni glace, ni aspiration du venin.','vip'],
+['stock','Eau et hygiène','Stocker l’eau','réserve bidon jerrican conservation',['Prenez des récipients alimentaires qui ferment bien.','Lavez-les au savon et rincez. Désinfectez avec 5 mL de Javel non parfumée (5 à 9 %) dans 1 L d’eau, agitez, puis videz.','Remplissez avec de l’eau potable, fermez et inscrivez la date.','Gardez au frais, à l’ombre, loin des carburants et pesticides. Renouvelez l’eau du robinet tous les 6 mois.'],'Ne réutilisez jamais un bidon ayant contenu un produit toxique.','stock'],
+['source','Eau et hygiène','Choisir une source d’eau','trouver rivière pluie ruisseau filtre',['Commencez par l’eau en bouteille, puis vos réserves, puis l’eau de pluie recueillie proprement.','En rivière, puisez l’eau claire et courante, en amont des habitations, cultures et élevages.','Laissez décanter, filtrez avec un linge propre, puis faites bouillir : 1 minute, 3 au-dessus de 1 000 m.','Un filtre portable n’arrête pas les virus : désinfectez aussi l’eau.'],'Odeur de carburant, reflets gras ou site industriel proche : aucun traitement de terrain ne suffit.','eau'],
+['lat','Eau et hygiène','Toilettes de secours','latrines excréments hygiène wc',['Logement sans eau : doublez la cuvette ou un seau de sacs solides, couvrez de litière ou de sciure, fermez bien.','Dehors : creusez à au moins 30 m de tout point d’eau, plus loin en sol graveleux ou fissuré.','Gardez le fond à plus de 1,5 m au-dessus de la nappe.','Recouvrez de terre après chaque usage et lavez-vous les mains au savon.'],'Ne creusez pas en amont d’un puits ou d’une source.','lat'],
+['elec','Maison','Coupure de courant','électricité panne blackout monoxyde carbone chauffage groupe électrogène',['Débranchez les appareils sensibles et gardez une lampe allumée pour voir le retour du courant.','Regroupez-vous dans une seule pièce, habillés en couches.','Groupe électrogène, réchaud et barbecue : dehors, à plus de 6 m des portes et fenêtres.','Maux de tête, nausées, vertiges à plusieurs : sortez tout de suite et appelez le 112.'],'Ne vous chauffez jamais avec un four, un réchaud ou un barbecue.','elec'],
+['frigo','Maison','Nourriture sans frigo','réfrigérateur congélateur conservation aliments',['Gardez les portes fermées : environ 4 h au réfrigérateur, 48 h pour un congélateur plein, 24 h à moitié plein.','Mangez d’abord le frais, puis le congelé, puis les réserves sèches.','Passé 4 h, mettez les denrées périssables au froid avec de la glace, ou jetez-les.'],'Ne goûtez jamais un aliment pour savoir s’il est bon. Dans le doute, jetez.','frigo'],
+['inond','Risques','Inondation','crue eau montée voiture',['Montez à l’étage et éloignez-vous des cours d’eau, berges et ponts.','Coupez gaz, électricité et chauffage si vous pouvez le faire sans danger.','Suivez Météo-France et Vigicrues.','N’évacuez que sur ordre des autorités, sac prêt.'],'Ne prenez pas la voiture : quelques centimètres d’eau suffisent à l’emporter. Ne descendez pas au sous-sol.','tr'],
+['feu','Risques','Feu de forêt','incendie fumée flammes',['Restez ou mettez-vous à l’abri dans un bâtiment et prévenez le 18 ou le 112.','Bouchez les aérations et les bas de porte.','Couvrez-vous le nez et la bouche d’un linge humide.'],'Ne prenez pas votre voiture.','tr'],
+['seisme','Risques','Séisme','tremblement de terre tsunami',['Pendant : abritez-vous près d’un mur porteur ou sous un meuble solide, loin des fenêtres.','En voiture : arrêtez-vous loin des bâtiments et restez à l’intérieur.','Après : sortez, éloignez-vous de ce qui peut s’effondrer et attendez-vous à des répliques.','Sur la côte : gagnez un point haut, un tsunami est possible.'],'Ne rentrez pas dans un bâtiment endommagé.','tr'],
+['temp','Risques','Tempête et orage','vent foudre éclair',['Entrez dans un bâtiment solide.','Fermez portes, fenêtres et volets, puis éloignez-vous des vitres.','Avant l’arrivée du vent, rentrez ce qui peut s’envoler.'],'Ne restez jamais sous un arbre isolé.','tr'],
+['indus','Risques','Accident industriel ou nuage toxique','chimique confinement gaz usine',['Entrez dans un bâtiment. Fermez et calfeutrez portes, fenêtres et aérations.','Coupez la ventilation et éloignez-vous des fenêtres.','Si vous êtes gêné pour respirer, respirez à travers un linge humide.','Écoutez les consignes à la radio.'],'Ni flamme, ni étincelle, ni cigarette. N’allez pas chercher les enfants à l’école : elle les protège.','tr'],
+['nuc','Risques','Accident nucléaire','radiation iode radioactivité retombées',['Entrez dans un bâtiment, au centre ou au sous-sol, loin des murs extérieurs et du toit.','Fermez et calfeutrez, coupez la ventilation.','Restez à l’écoute. Sauf consigne contraire, un confinement dure en général au moins 24 h.','Ne touchez pas aux objets restés dehors.'],'Ne prenez un comprimé d’iode que sur instruction du préfet.','tr','rad'],
+['sirene','Risques','Comprendre les sirènes','alerte signal fr-alert barrage',['Alerte : trois séquences de 1 min 41 s, séparées par 5 s de silence. Mettez-vous à l’abri et écoutez la radio.','Fin d’alerte : un son continu de 30 secondes.','Barrage : une corne de brume, 2 s de son puis 3 s de pause, pendant 2 minutes. Gagnez les hauteurs.','Un essai a lieu chaque premier mercredi du mois.','FR-Alert peut aussi envoyer une notification sonore sur votre téléphone.'],'Ne téléphonez pas sans urgence : laissez le réseau aux secours.','tr'],
+['signal','Terrain','Signaler sa détresse','sos sifflet hélicoptère montagne perdu',['Sifflet, lampe ou cris : 6 signaux par minute, une minute de pause, puis recommencez.','La réponse des secours est de 3 signaux par minute.','Face à un hélicoptère : deux bras levés en Y pour « oui, j’ai besoin d’aide ». Un bras en haut et l’autre en bas pour « non ».','Restez immobile et visible, tenez vos affaires.'],'N’approchez pas de l’appareil avant le signe de l’équipage.','mont','alp'],
+['champ','Terrain','Plantes et champignons','cueillette manger sauvage intoxication poison',['Ne mangez que ce que vous identifiez avec certitude. De nombreuses espèces mortelles ressemblent aux comestibles.','Faites contrôler les champignons par un pharmacien ou une association de mycologie.','Photographiez la récolte avant de la cuire et gardez des restes.','Symptômes, même 12 heures après ou plus : appelez un centre antipoison au 01 45 42 59 59, ou le 15.'],'Ne vous fiez pas à une application de reconnaissance. Ne donnez jamais de cueillette aux jeunes enfants.','champ'],
+['foyer','Terrain','Allumer un feu','bois allumettes chaleur bivouac',['Vérifiez que le feu est autorisé et que le vent est faible. Dégagez le sol jusqu’à la terre nue.','Préparez trois tas secs avant d’allumer : amadou ou écorce fine, brindilles, puis bois de l’épaisseur du pouce.','Allumez côté vent et ajoutez le bois peu à peu, en laissant passer l’air.','Pour éteindre : noyez, remuez, noyez encore, jusqu’à pouvoir toucher les cendres.'],'Pas de feu sous une tente, dans un abri fermé ou en période de risque d’incendie.',''],
+['abri','Terrain','Abri d’urgence','bâche tente dormir nuit bivouac',['Arrêtez-vous avant la nuit et avant d’être trempé.','Choisissez un endroit plat, abrité du vent, hors des lits de ruisseaux et loin des arbres morts.','Tendez une bâche bas, un côté au ras du sol face au vent.','Isolez-vous du sol en priorité : sac, branches ou feuilles sèches en couche épaisse.'],'Ne construisez pas en fond de ravin : l’eau et l’air froid s’y accumulent.',''],
+['nord','Terrain','S’orienter sans GPS','boussole nord étoile polaire soleil carte',['Perdu : arrêtez-vous, repérez votre dernier point sûr et restez-y si vous êtes attendu.','Soleil : il se lève vers l’est et, dans l’hémisphère nord hors tropiques, se trouve au sud au milieu de sa course.','Étoile polaire : prolongez cinq fois le bord extérieur de la casserole de la Grande Ourse. Elle indique le nord.','Avant de partir, donnez votre itinéraire et votre heure de retour à un proche.'],'La mousse sur les arbres n’indique pas le nord de façon fiable.','']];
+const LINKS=[['Géorisques','https://www.georisques.gouv.fr','Les risques à votre adresse'],['Vigilance Météo-France','https://vigilance.meteofrance.fr','Alertes par département'],['Vigicrues','https://www.vigicrues.gouv.fr','Niveau des cours d’eau'],['Guide « Tous responsables »',SRC.tr[1],'PDF à télécharger ou imprimer'],['Croix-Rouge française','https://www.croix-rouge.fr','Formations aux premiers secours'],['Centres antipoison','https://centres-antipoison.net','Coordonnées par région'],['ASNR','https://www.asnr.fr','Sûreté nucléaire et radioprotection'],['Anses','https://www.anses.fr','Alertes sanitaires et alimentaires']];
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
 const plus=n=>{const d=today();d.setDate(d.getDate()+n);return iso(d)};
 const left=e=>{if(!e)return Infinity;const[y,m,d]=e.split('-').map(Number);return Math.round((new Date(y,m-1,d)-today())/864e5)};
 const fresh=()=>({v:1,t:0,sample:true,set:{ad:2,en:1,goal:10,w:2,hy:0,ka:2200,kk:1600,fu:30,wh:15},
  items:[['Pack de 6 × 1,5 L','eau',3,9,400,'Cave'],['Riz 1 kg','food',4,3500,500,'Cellier'],['Lentilles sèches 1 kg','food',2,3300,310,'Cellier'],['Conserve de plat cuisiné 840 g','food',8,900,45,'Cellier'],['Sardines à l’huile 125 g','food',6,250,-12,'Cuisine'],['Huile 1 L','food',1,8100,220,'Cuisine'],['Cartouche de gaz 230 g','fuel',4,90,null,'Garage'],['Batterie externe 20 000 mAh','wh',2,74,null,'Bureau'],['Trousse de secours','misc',1,0,150,'Entrée']].map((a,i)=>({id:'x'+i,n:a[0],c:a[1],q:a[2],v:a[3],e:a[4]===null?'':plus(a[4]),p:a[5]})),
- bag:BAG.map((b,i)=>({id:'b'+i,n:b[0],g:b[1],on:false})),plan:{}});
+ bag:BAG.map((b,i)=>({id:'b'+i,n:b[0],g:b[1],on:false})),plan:{},fav:[],notes:[]});
 // N'accepte que des valeurs attendues : une sauvegarde peut venir de n'importe où.
 const num=(x,d,max=1e7)=>{const n=Number(x);return x!==''&&x!==null&&isFinite(n)&&n>=0?Math.min(n,max):d};
 const clean=o=>{
@@ -181,6 +241,9 @@ const clean=o=>{
  s.items=o.items.filter(Boolean).map(i=>({id:id(i.id),n:str(i.n,80),c:Object.hasOwn(CATS,i.c)?i.c:'misc',q:num(i.q,0),v:num(i.v,0),e:/^\d{4}-\d\d-\d\d$/.test(i.e)?i.e:'',p:str(i.p,60)}));
  s.bag=o.bag.filter(Boolean).map(i=>({id:id(i.id),n:str(i.n,80),g:num(i.g,0),on:!!i.on}));
  for(const[k]of PLAN)s.plan[k]=str(o.plan?.[k],600);
+ // Absents des sauvegardes antérieures à la banque de ressources.
+ s.fav=R.map(x=>x[0]).filter(k=>Array.isArray(o.fav)&&o.fav.includes(k));
+ s.notes=(Array.isArray(o.notes)?o.notes:[]).filter(Boolean).map(n=>({id:id(n.id),t:str(n.t,100),u:/^https?:\/\//i.test(n.u)?str(n.u,500):'',x:str(n.x,3000)}));
  return s};
 const compute=S=>{
  const s=S.set,p=s.ad+s.en,need={eau:p*(s.w+s.hy),food:s.ad*s.ka+s.en*s.kk,fuel:s.fu,wh:s.wh};
@@ -220,9 +283,19 @@ function gaps(){const g=gapRows(),j=pl(S.set.goal,'jour');
  $('gaps').innerHTML=g.map(x=>`<li>${x.t}<b>${x.g}</b><span class="soft">${x.e}</span></li>`).join('')}
 function bag(){$('bag').innerHTML=S.bag.map(b=>`<li><label class="chk"><input type="checkbox" id="c-${b.id}" data-i="${b.id}" ${b.on?'checked':''}><strong>${esc(b.n)}</strong></label><input type="number" min="0" id="g-${b.id}" data-i="${b.id}" value="${b.g}" aria-label="Poids en grammes : ${esc(b.n)}"><button type="button" class="txt" data-i="${b.id}" aria-label="Supprimer : ${esc(b.n)}">×</button></li>`).join('');bagSum()}
 function bagSum(){const o=S.bag.filter(b=>b.on);$('bw').textContent=nf(o.reduce((a,b)=>a+b.g,0)/1000,1)+' kg';$('bc').textContent=`dans le sac, ${o.length} sur ${S.bag.length} prêts`}
+const flat=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/’/g,"'").toLowerCase();
+const A=u=>` href="${esc(u)}" target="_blank" rel="noopener noreferrer"`;
+function cards(){const w=flat($('r-q').value).split(/\s+/).filter(Boolean),t=$('r-t').value,op=new Set([...document.querySelectorAll('#cards details[open]')].map(d=>d.dataset.i));
+ const hit=R.filter(x=>(!t||(t==='fav'?S.fav.includes(x[0]):x[1]===t))&&w.every(k=>flat(x.slice(1,6).flat().join(' ')).includes(k)));
+ // Un titre ou mot-clé qui correspond passe avant une simple mention dans le texte.
+ const sc=x=>w.filter(k=>flat(x[2]+' '+x[3]).includes(k)).length;hit.sort((a,b)=>sc(b)-sc(a));
+ $('r-n').textContent=hit.length?`${hit.length} fiche${hit.length>1?'s':''}`:t==='fav'&&!S.fav.length?'Aucun favori. Ouvrez une fiche pour l’ajouter.':'Aucune fiche ne correspond. Essayez un autre mot ou un autre thème.';
+ $('cards').innerHTML=hit.map(x=>{const f=S.fav.includes(x[0]),src=x.slice(6).filter(Boolean).map(k=>`<a${A(SRC[k][1])}>${SRC[k][0]}</a>`).join(', ');
+  return`<details data-i="${x[0]}" ${op.has(x[0])||(w.length&&hit.length===1)?'open':''}><summary id="r-${x[0]}"><span>${x[2]}<small>${x[1]}${f?' · favori':''}</small></span></summary><div class="body"><ol>${x[4].map(e=>`<li>${e}</li>`).join('')}</ol><p class="no"><span class="bad">Attention.</span> ${x[5]}</p><p class="small soft" style="margin-top:8px">${src?'Source : '+src:'Pratique générale, sans source officielle.'}</p><button type="button" class="txt" id="v-${x[0]}" data-f="${x[0]}" style="padding-left:0">${f?'Retirer des favoris':'Ajouter aux favoris'}</button></div></details>`}).join('')}
+function mine(){$('mine').innerHTML=S.notes.map(n=>`<li><div><strong>${esc(n.t)}</strong>${n.u?`<br><a${A(n.u)}>${esc(n.u)}</a>`:''}${n.x?`<p>${esc(n.x)}</p>`:''}</div><button type="button" class="txt" data-i="${n.id}">Supprimer</button></li>`).join('')||'<li class="soft">Rien pour le moment.</li>'}
 function fields(){for(const k in S.set)$('s-'+k).value=S.set[k];for(const[k]of PLAN)$('pl-'+k).value=S.plan[k]||''}
 const render=()=>draw(()=>{hero();list();gaps()});
-const all=()=>{fields();bag();render()};
+const all=()=>{fields();bag();draw(cards);mine();render()};
 const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch{return false}};
 function save(){S.t=Date.now();if(!local())$('where').textContent='Ce navigateur bloque l’enregistrement : exportez avant de fermer la page.';push()}
 function toast(t,u){$('tt').textContent=t;undo=u||null;$('tu').hidden=!u;$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,7000)}
@@ -230,6 +303,8 @@ const snap=()=>JSON.stringify(S),back=j=>()=>{S=JSON.parse(j);save();all()};
 
 $('pf').innerHTML=PLAN.map(([k,t])=>`<label>${t}<textarea id="pl-${k}" maxlength="600"></textarea></label>`).join('');
 $('f-pre').innerHTML='<option value="">Saisie libre</option>'+PRE.map((p,i)=>`<option value="${i}">${p[0]}</option>`).join('');
+$('r-t').innerHTML='<option value="">Tous</option><option value="fav">Mes favoris</option>'+[...new Set(R.map(x=>x[1]))].map(t=>`<option>${t}</option>`).join('');
+$('links').innerHTML=LINKS.map(l=>`<li><a${A(l[1])}>${l[0]}</a><br><span class="soft small">${l[2]}</span></li>`).join('');
 $('f-c').innerHTML=Object.entries(CATS).map(([k,c])=>`<option value="${k}">${c.t}</option>`).join('');
 $('flt').innerHTML='<option value="">Tout</option><option value="soon">À remplacer</option>'+$('f-c').innerHTML;
 const unit=()=>{const c=$('f-c').value;$('f-vl').hidden=c==='misc';$('f-vt').textContent=CATS[c].f;$('f-v').required=c!=='misc'};
@@ -252,6 +327,12 @@ $('clear').onclick=()=>{const j=snap();S.items=[];S.sample=false;save();render()
 $('bag').addEventListener('input',e=>{const x=S.bag.find(b=>b.id===e.target.dataset.i);if(!x)return;if(e.target.type==='checkbox')x.on=e.target.checked;else x.g=num(e.target.value,0);save();bagSum()});
 $('bag').onclick=e=>{const b=e.target.closest('button');if(!b)return;const j=snap();S.bag=S.bag.filter(x=>x.id!==b.dataset.i);save();bag();toast('Objet retiré.',back(j))};
 $('bf').onsubmit=e=>{e.preventDefault();const n=$('b-n').value.trim();if(!n)return;S.bag.push({id:uid(),n,g:num($('b-g').value,0),on:true});save();bag();e.target.reset()};
+for(const i of['r-q','r-t'])$(i).addEventListener('input',cards);
+$('cards').onclick=e=>{const k=e.target.dataset.f;if(!k)return;S.fav=S.fav.includes(k)?S.fav.filter(x=>x!==k):[...S.fav,k];save();draw(cards)};
+$('nf').onsubmit=e=>{e.preventDefault();const t=$('n-t').value.trim(),u=$('n-u').value.trim();if(!t)return;S.notes.push({id:uid(),t,u:/^https?:\/\//i.test(u)?u:'',x:$('n-x').value.trim()});save();mine();e.target.reset()};
+$('mine').onclick=e=>{const b=e.target.closest('button');if(!b)return;const j=snap();S.notes=S.notes.filter(n=>n.id!==b.dataset.i);save();mine();toast('Ressource supprimée.',back(j))};
+$('r-p').onclick=()=>{document.querySelectorAll('#cards details').forEach(d=>d.open=true);document.body.classList.add('fiches');print()};
+addEventListener('afterprint',()=>document.body.classList.remove('fiches'));
 const dose=()=>{const v=num($('w-v').value,0),d=Math.round(v*$('w-c').value*$('w-t').value);$('w-r').textContent=v?pl(d,'goutte'):'–';$('w-m').textContent=v?`soit ${nf(d*.05,2)} mL pour ${nf(v,1)} L`:'Indiquez un volume.'};
 for(const i of['w-v','w-c','w-t'])$(i).addEventListener('input',dose);
 const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch{$('imt').value=t;$('imt').closest('details').open=true;$('imt').scrollIntoView({block:'center'});$('imt').select();toast('Copie bloquée : le texte est sélectionné dans la page.')}};
@@ -262,7 +343,7 @@ const restore=t=>{const j=snap();try{S=clean(JSON.parse(t));save();reset();all()
 $('imp').onchange=async e=>{const f=e.target.files[0];if(f)restore(await f.text());e.target.value=''};
 $('imb').onclick=()=>restore($('imt').value);
 const inClaude=!!self.claude?.use,fname=()=>`autonomie-${iso(new Date())}.json`;
-$('exp').hidden=inClaude;
+$('exp').hidden=$('r-p').hidden=inClaude;
 $('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([snap()],{type:'application/json'}));a.download=fname();a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 $('where').textContent='Vos données restent dans ce navigateur, sur cet appareil. Effacer l’historique peut les supprimer : exportez une copie après chaque gros changement.';
 
@@ -283,9 +364,9 @@ async function online(){
 
 try{const j=localStorage.getItem(KEY);if(j)S=clean(JSON.parse(j))}catch{}
 reset();all();dose();
-const FD=['f-pre','f-n','f-c','f-q','f-v','f-e','f-p'],hot=self.claude?.hot;
+const FD=['f-pre','f-n','f-c','f-q','f-v','f-e','f-p','n-t','n-u','n-x'],hot=self.claude?.hot;
 hot?.snapshot?.(()=>({S,edit,f:FD.map(i=>$(i).value)}));
-hot?.ready?.(d=>{if(!d?.S)return;try{const r=clean(d.S);if(r.t>=S.t)S=r}catch{}all();edit=d.edit;d.f?.forEach((v,i)=>$(FD[i]).value=v);unit();if(edit){$('f-ok').textContent='Enregistrer';$('f-x').hidden=false}});
+hot?.ready?.(d=>{if(!d?.S)return;try{const r=clean(d.S);if(r.t>=S.t)S=r}catch{}all();edit=d.edit;d.f?.forEach((v,i)=>$(FD[i]).value=v??'');unit();if(edit){$('f-ok').textContent='Enregistrer';$('f-x').hidden=false}});
 if(inClaude)online().catch(()=>{});
 }
 </script>
