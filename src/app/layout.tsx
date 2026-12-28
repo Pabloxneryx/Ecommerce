@@ -7,6 +7,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { CartDrawer } from "@/components/CartDrawer";
 import { WelcomePopup } from "@/components/WelcomePopup";
+import { ShopOnly } from "@/components/ShopOnly";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"] });
@@ -34,11 +35,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded focus:bg-white focus:px-4 focus:py-2">Aller au contenu</a>
         <CartProvider>
-          <Header />
+          <ShopOnly><Header /></ShopOnly>
           <main id="contenu" className="flex-1">{children}</main>
-          <Footer />
-          <CartDrawer />
-          <WelcomePopup />
+          <ShopOnly>
+            <Footer />
+            <CartDrawer />
+            <WelcomePopup />
+          </ShopOnly>
         </CartProvider>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(org) }} />
       </body>

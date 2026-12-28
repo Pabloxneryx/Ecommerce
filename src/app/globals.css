@@ -10,6 +10,12 @@
   --color-gold: #c9a46a;
   --color-lavender: #8a82b8;
   --color-line: #e3dace;
+  /* Musée */
+  --color-plaster: #edf0ee;
+  --color-ink-m: #15181b;
+  --color-mute-m: #5d6468;
+  --color-line-m: #d2d7d5;
+  --color-signal: #1f45d6;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
 }
@@ -50,6 +56,41 @@ h3,
 @utility input {
   @apply w-full rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none transition placeholder:text-muted/70 focus:border-night focus:ring-2 focus:ring-night/10;
 }
+/* Musée : /musee et /admin/musee */
+.musee {
+  background: var(--color-plaster);
+  color: var(--color-ink-m);
+}
+.musee :is(h1, h2, h3),
+.m-title {
+  font-family: var(--font-musee), var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.musee :focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+}
+@utility m-btn {
+  @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 bg-ink-m px-5 text-sm font-semibold text-white transition-colors hover:bg-signal disabled:cursor-not-allowed disabled:opacity-40;
+}
+@utility m-btn-line {
+  @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 border border-ink-m px-5 text-sm font-semibold transition-colors hover:border-signal hover:text-signal disabled:cursor-not-allowed disabled:opacity-40;
+}
+@utility m-chip {
+  @apply inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center bg-white px-4 text-sm font-semibold text-ink-m hover:bg-plaster disabled:text-ink-m/35 aria-expanded:bg-ink-m aria-expanded:text-white;
+}
+/* Volontairement pas tout à fait opaque : sous un panneau opaque collé en bas, certains Chromium
+   masquent la mauvaise moitié du canevas WebGL (découpe calculée à l'envers). */
+@utility m-sheet {
+  background: rgb(255 255 255 / 0.985);
+}
+@utility m-input {
+  @apply w-full border border-line-m bg-white px-3 py-2.5 text-sm text-ink-m placeholder:text-mute-m/70 focus:border-signal;
+}
+
 .prose-legal h2 {
   @apply mt-10 mb-3 text-2xl text-night;
 }

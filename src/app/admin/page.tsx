@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { isAdmin, login, logout } from "@/lib/admin";
@@ -80,7 +81,10 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
 
   return (
     <Shell>
-      <form action={doLogout} className="-mt-14 mb-8 text-right"><button className="text-sm underline">Déconnexion</button></form>
+      <div className="mb-8 flex items-center justify-between gap-4">
+        <Link href="/admin/musee" className="btn-ghost">Gérer le musée virtuel</Link>
+        <form action={doLogout}><button className="text-sm underline">Déconnexion</button></form>
+      </div>
       <div className="grid gap-4 sm:grid-cols-4">
         <Kpi label="CA payé (30 j)" value={price(s.revenue)} />
         <Kpi label="Commandes payées (30 j)" value={String(s.n)} />

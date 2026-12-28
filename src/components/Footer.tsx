@@ -18,6 +18,7 @@ export function Footer() {
             <li><Link href="/boutique?c=sommeil" className="hover:text-white">Linge & sommeil</Link></li>
             <li><Link href="/boutique?c=aromatherapie" className="hover:text-white">Aromathérapie</Link></li>
             <li><Link href="/boutique?c=coffrets" className="hover:text-white">Coffrets cadeaux</Link></li>
+            <li><Link href="/musee" className="hover:text-white">Musée virtuel</Link></li>
           </ul>
         </div>
         <div>
