@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { WallElevation, bestWall } from "@/components/museum/WallElevation";
 import { exhibitedArtists, getSettings, listPublished } from "@/lib/museum/data";
+import { wallTone } from "@/lib/museum/environments";
 import type { Exhibition } from "@/lib/museum/types";
 
 const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
@@ -23,7 +24,7 @@ export default async function MuseumHome() {
               <Link href={`/musee/expositions/${e.slug}`} className="group block" aria-label={e.title}>
                 {wall
                   ? <WallElevation expo={e} {...wall} className={`block w-full ${i === 0 ? "h-[62vh] min-h-80" : "h-[48vh] min-h-72"}`} />
-                  : <div className="h-40" style={{ background: e.rooms[0]?.wallColor ?? "#c3cbc9" }} />}
+                  : <div className="h-40" style={{ background: e.rooms[0] ? wallTone(e.rooms[0]) : "#c3cbc9" }} />}
               </Link>
               <div className="grid gap-x-12 gap-y-4 px-5 pt-6 sm:px-8 md:grid-cols-[1.6fr_1fr]">
                 <div>

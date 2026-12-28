@@ -70,17 +70,17 @@ export const demoExhibitions: Exhibition[] = [
     slug: "van-gogh-trois-annees", kind: "artiste", artistId: vg, title: "Van Gogh, trois années", subtitle: "Paris, Arles, Saint-Rémy, 1887–1890",
     intro: "Treize toiles peintes en trois ans et demi. On entre dans la couleur à Paris, on la suit sous le soleil d'Arles, puis dans les champs et les oliveraies autour de l'asile de Saint-Rémy. La dernière salle réunit deux bouquets peints au moment du départ.",
     rooms: rooms("vg", [
-      { name: "Paris et Arles", text: "En 1886, Van Gogh rejoint son frère Theo à Paris. Sa palette s'éclaircit. Deux ans plus tard, il descend à Arles chercher la lumière du Midi.", ids: [436532, 436524, 436527, 436533, 436530, 437984], width: 9, depth: 9, wallColor: "#e4e2da", frame: "bois" },
-      { name: "Saint-Rémy", text: "De mai 1889 à mai 1890, il vit à l'asile de Saint-Paul-de-Mausole. Les cyprès et les oliviers deviennent ses modèles.", ids: [436535, 437980, 437998, 436536, 436526], width: 10, depth: 9, wallColor: "#50655f", frame: "or" },
-      { name: "Le dernier printemps", text: "En mai 1890, à la veille de quitter Saint-Rémy, il peint quatre grands bouquets. En voici deux.", ids: [436528, 436534], width: 7, depth: 7, wallColor: "#274058", lighting: "soir", frame: "or", panelWall: "W" },
+      { name: "Paris et Arles", text: "En 1886, Van Gogh rejoint son frère Theo à Paris. Sa palette s'éclaircit. Deux ans plus tard, il descend à Arles chercher la lumière du Midi.", ids: [436532, 436524, 436527, 436533, 436530, 437984], width: 9, depth: 9, height: 4.8, environment: "verriere", wallColor: "#d9d6cc", frame: "bois" },
+      { name: "Saint-Rémy", text: "De mai 1889 à mai 1890, il vit à l'asile de Saint-Paul-de-Mausole. Les cyprès et les oliviers deviennent ses modèles.", ids: [436535, 437980, 437998, 436536, 436526], width: 10, depth: 10, height: 4.6, environment: "salon", floor: "chevrons", wallColor: "#4f6b62", frame: "or" },
+      { name: "Le dernier printemps", text: "En mai 1890, à la veille de quitter Saint-Rémy, il peint quatre grands bouquets. En voici deux.", ids: [436528, 436534], width: 8, depth: 8, height: 4.2, environment: "galerie", floor: "beton", wallColor: "#e6e4de", lighting: "soir", frame: "or", panelWall: "W" },
     ]),
   }),
   expo({
     slug: "face-a-l-eau", kind: "selection", artistId: null, title: "Face à l'eau", subtitle: "De la vague de Hokusai aux lacs des Rocheuses",
     intro: "Neuf façons de regarder l'eau : elle menace, elle porte, elle reflète. La première salle affronte la haute mer. La seconde rejoint les rives, jusqu'à deux paysages de trois mètres de large.",
     rooms: rooms("eau", [
-      { name: "La haute mer", text: "Hokusai, Homer et Turner peignent la mer comme une force. Les hommes y sont minuscules, ou déjà partis.", ids: [45434, 11130, 437854, 11122], width: 9, depth: 9, height: 4.4, wallColor: "#2b3a45", floor: "beton", lighting: "soir", frame: "noir" },
-      { name: "Les rives", text: "Lagune, fleuve, lac de montagne : ici l'eau est calme et sert de miroir.", ids: [437853, 436947, 10481, 10154, 10159], width: 12, depth: 12, height: 5, wallColor: "#c3cbc9", floor: "marbre", frame: "or" },
+      { name: "La haute mer", text: "Hokusai, Homer et Turner peignent la mer comme une force. Les hommes y sont minuscules, ou déjà partis.", ids: [45434, 11130, 437854, 11122], width: 10, depth: 10, height: 4.8, environment: "beton", wallColor: "#b0aea9", floor: "terrazzo", frame: "noir" },
+      { name: "Les rives", text: "Lagune, fleuve, lac de montagne : ici l'eau est calme et sert de miroir.", ids: [437853, 436947, 10481, 10154, 10159], width: 12, depth: 12, height: 5.2, environment: "atelier", wallColor: "#8a6655", floor: "beton", frame: "or" },
     ]),
   }),
 ];

@@ -1,6 +1,6 @@
 // Crée les tables de la boutique et du musée. Usage : DATABASE_URL=... npm run db:migrate
 import { neon } from "@neondatabase/serverless";
-import { museumSchema } from "../src/lib/museum/schema.mjs";
+import { museumSchema, museumUpgrades } from "../src/lib/museum/schema.mjs";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -58,6 +58,7 @@ const statements = [
   `create index if not exists reviews_product_idx on reviews(product_slug, approved)`,
   `create index if not exists orders_created_idx on orders(created_at desc)`,
   ...museumSchema,
+  ...museumUpgrades,
 ];
 
 for (const s of statements) await sql.query(s);

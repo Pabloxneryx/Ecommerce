@@ -1,23 +1,35 @@
 import * as THREE from "three";
-import { DOOR_HEIGHT, DOOR_WIDTH, frameWidth, PANEL, clamp, doorSpan, doorsOf, tour, wallLength, type Doors, type Stop } from "@/lib/museum/layout";
-import { WALLS, frameColors, imageUrl, type Exhibition, type Room, type WallId } from "@/lib/museum/types";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { DOOR_WIDTH, PANEL, clamp, doorsOf, frameWidth, tour, type Stop } from "@/lib/museum/layout";
+import { environments } from "@/lib/museum/environments";
+import { frameColors, imageUrl, type Exhibition, type FrameId, type Room, type WallId } from "@/lib/museum/types";
+import { buildRoom, frameGeometry, lightScene, planRoom, wallAxes } from "./architecture";
+import { solveLighting, type LightScene, type Lighting } from "./lighting";
+import { Materials, type SurfaceName } from "./materials";
+import { detour, pushOut, type Solid } from "./obstacles";
 import { GAP, spans, type RoomSpan } from "./plan-geometry";
-import { floorTexture, labelTexture, panelTexture, wallTexture } from "./textures";
+import { labelTexture, panelTexture, shadowTexture } from "./textures";
 
 const EYE = 1.6;
 const BODY = 0.45; // distance minimale au mur
 const PASS = DOOR_WIDTH / 2 - 0.3;
 
-/** Repère d'un mur : origine en bas à gauche (vu de l'intérieur), axe horizontal, normale vers la salle. */
+/** Repère d'un mur dans la scène. */
 function wallFrame(s: RoomSpan, wall: WallId) {
-  const h = s.w / 2;
-  switch (wall) {
-    case "N": return { ox: -h, oz: s.zN, dx: 1, dz: 0, nx: 0, nz: 1, rot: 0 };
-    case "E": return { ox: h, oz: s.zN, dx: 0, dz: 1, nx: -1, nz: 0, rot: -Math.PI / 2 };
-    case "S": return { ox: h, oz: s.zS, dx: -1, dz: 0, nx: 0, nz: -1, rot: Math.PI };
-    case "W": return { ox: -h, oz: s.zS, dx: 0, dz: -1, nx: 1, nz: 0, rot: Math.PI / 2 };
-  }
+  const a = wallAxes({ width: s.w, depth: s.zS - s.zN }, wall);
+  return { ...a, oz: a.oz + (s.zS + s.zN) / 2 };
 }
+
+type Prop = "canape" | "plante" | "suspension";
+const propsOf: Record<Room["environment"], Prop[]> = { galerie: [], verriere: ["plante"], salon: ["canape"], atelier: ["plante", "suspension"], beton: [] };
+
+/** Profils de cadre : [largeur relative, relief en mètres]. */
+const profiles: Record<Exclude<FrameId, "aucun">, [number, number][]> = {
+  noir: [[-0.08, 0.02], [0, 0.042], [0.06, 0.046], [0.94, 0.046], [1, 0.042], [1, 0]],
+  blanc: [[-0.08, 0.02], [0, 0.042], [0.06, 0.046], [0.94, 0.046], [1, 0.042], [1, 0]],
+  bois: [[-0.08, 0.02], [0, 0.036], [0.1, 0.04], [0.85, 0.05], [0.96, 0.048], [1, 0.042], [1, 0]],
+  or: [[-0.06, 0.018], [0, 0.026], [0.06, 0.03], [0.12, 0.024], [0.2, 0.024], [0.34, 0.03], [0.5, 0.042], [0.62, 0.06], [0.7, 0.066], [0.8, 0.066], [0.86, 0.058], [0.9, 0.058], [0.96, 0.05], [1, 0.04], [1, 0]],
+};
 
 export type EngineEvents = {
   onRoom: (index: number) => void;
@@ -40,6 +52,13 @@ export class MuseumEngine {
   private ray = new THREE.Raycaster();
   private loader = new THREE.TextureLoader();
   private marker: THREE.Mesh;
+  private mats: Materials;
+  private floors: THREE.Mesh[] = [];
+  private solids: Solid[] = [];
+  private mirrorCamera = new THREE.PerspectiveCamera();
+  private mirrorTarget = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  private pixelRatio = Math.min(window.devicePixelRatio, 2);
+  private slow = { time: 0, frames: 0 };
   private pickables: THREE.Object3D[] = [];
   private arts: Art[] = [];
   private trash: { dispose: () => void }[] = [];
@@ -67,36 +86,78 @@ export class MuseumEngine {
   private disposed = false;
   private reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  constructor(private host: HTMLElement, private expo: Exhibition, private events: EngineEvents, private font: string) {
+  constructor(private host: HTMLElement, private expo: Exhibition, private events: EngineEvents, private font: string, start = 0) {
     this.stops = tour(expo);
     this.spans = spans(expo.rooms);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.pixelRatio);
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.domElement.className = "block h-full w-full touch-none outline-none";
     this.renderer.domElement.setAttribute("aria-hidden", "true");
     host.appendChild(this.renderer.domElement);
-    this.camera.rotation.order = "YXZ";
+    this.camera.rotation.order = this.mirrorCamera.rotation.order = "YXZ";
+    this.mats = new Materials(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
+    this.mats.mirror.map.value = this.mirrorTarget.texture;
 
-    // Ces lumières ne servent qu'aux cadres et aux bancs : murs et œuvres portent leur propre lumière.
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8078, 2.1));
-    const sun = new THREE.DirectionalLight(0xfff4e2, 1.5);
-    sun.position.set(2, 8, 3);
-    this.scene.add(sun);
-
-    expo.rooms.forEach((room, i) => this.buildRoom(room, i));
     const ring = this.track(new THREE.RingGeometry(0.17, 0.21, 40));
-    this.marker = new THREE.Mesh(ring, this.track(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false })));
+    this.marker = new THREE.Mesh(ring, this.basic({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
     this.marker.rotation.x = -Math.PI / 2;
     this.marker.renderOrder = 5;
     this.marker.visible = false;
     this.scene.add(this.marker);
-
-    this.placeAtEntrance(0);
+    this.placeAtEntrance(start);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.resize();
+  }
+
+  /** Charge les matériaux, calcule la lumière et construit les salles. */
+  async open() {
+    const { rooms, works } = this.expo;
+    const names = rooms.flatMap((r): SurfaceName[] => [r.floor, environments[r.environment].wall, "platre", "chene", ...(r.environment === "salon" || r.environment === "beton" ? [] : ["cuir" as const])]);
+    let done = 0;
+    const steps = rooms.length + 1;
+    this.events.onProgress(0.05, 1);
+    const plans = rooms.map((r) => planRoom(r, works));
+    // La lumière se calcule pendant que les images se téléchargent.
+    const lights = this.solve(rooms.map((r, i) => lightScene(r, works, doorsOf(i, rooms.length), plans[i])));
+    const wanted = [...new Set(rooms.flatMap((r) => propsOf[r.environment]))];
+    const [, , ...models] = await Promise.all([
+      this.mats.load(names),
+      rooms.some((r) => r.environment === "atelier" || r.environment === "verriere") ? this.mats.texture("ciel", true) : null,
+      // Un objet de décor manquant ne doit pas fermer la salle.
+      ...wanted.map((n) => new GLTFLoader().loadAsync(`/musee/objets/${n}.glb`).then((g) => g.scene).catch(() => null)),
+    ]);
+    const props = new Map(wanted.map((n, i) => [n, models[i]]));
+    this.events.onProgress(++done / steps, 1);
+    for (const [i, room] of rooms.entries()) {
+      const light = await lights[i];
+      if (this.disposed) return;
+      this.buildRoom(room, i, plans[i], light, props);
+      this.events.onProgress(++done / steps, 1);
+      await new Promise((ok) => setTimeout(ok));
+    }
+    if (this.disposed) return;
+    this.mats.mirror.on.value = 1;
     this.bindInput();
     this.raf = requestAnimationFrame(this.tick);
+  }
+
+  /** Calcul dans un fil séparé, ou sur place si le navigateur le refuse. */
+  private solve(scenes: LightScene[]): Promise<Lighting>[] {
+    try {
+      const worker = new Worker(new URL("./lighting.worker.ts", import.meta.url), { type: "module" });
+      this.abort.signal.addEventListener("abort", () => worker.terminate());
+      let left = scenes.length;
+      return scenes.map((scene, id) => new Promise((ok) => {
+        const finish = (l: Lighting) => { ok(l); if (--left === 0) worker.terminate(); };
+        worker.addEventListener("message", (e: MessageEvent<{ id: number; result: Lighting }>) => { if (e.data.id === id) finish(e.data.result); });
+        worker.addEventListener("error", () => finish(solveLighting(scene)), { once: true });
+        worker.postMessage({ id, scene });
+      }));
+    } catch {
+      return scenes.map(async (scene) => solveLighting(scene));
+    }
   }
 
   /* ---------- Construction ---------- */
@@ -105,180 +166,117 @@ export class MuseumEngine {
 
   private basic(params: THREE.MeshBasicMaterialParameters) { return this.track(new THREE.MeshBasicMaterial(params)); }
 
-  private buildRoom(room: Room, index: number) {
+  private buildRoom(room: Room, index: number, plan: ReturnType<typeof planRoom>, light: Lighting, props: Map<Prop, THREE.Object3D | null>) {
     const s = this.spans[index];
     const doors = doorsOf(index, this.expo.rooms.length);
     const night = room.lighting === "soir";
-    const solid = new THREE.Group(); // tout ce qui se reflète au sol
+    const built = buildRoom({ room, doors, plan, light, mats: this.mats, keep: (x) => this.track(x) });
+    const { group, reflective } = built;
+    group.position.z = (s.zS + s.zN) / 2;
+    built.floor.userData.floor = true;
+    this.floors.push(built.floor);
+    this.pickables.push(built.floor, ...built.walls);
+    this.scene.add(group);
 
-    for (const wall of WALLS) solid.add(this.buildWall(room, s, wall, doors));
-
-    // Plafond et verrière
-    const cz = (s.zS + s.zN) / 2;
-    const ceiling = new THREE.Mesh(this.shaded(room.width, room.depth, 0.3), this.basic({ color: night ? 0x34353b : 0xf0f0ec, vertexColors: true }));
-    ceiling.rotation.x = Math.PI / 2;
-    ceiling.position.set(0, room.height, cz);
-    solid.add(ceiling);
-    const [gw, gd] = [room.width * 0.55, room.depth * 0.62];
-    const glass = new THREE.Mesh(this.track(new THREE.PlaneGeometry(gw, gd)), this.basic({ color: night ? 0x22345a : 0xffffff }));
-    glass.rotation.x = Math.PI / 2;
-    glass.position.set(0, room.height - 0.01, cz);
-    solid.add(glass);
-    const bar = this.basic({ color: night ? 0x141519 : 0xc9cbc8 });
-    const bars = (n: number, alongX: boolean) => {
-      for (let i = 0; i <= n; i++) {
-        const m = new THREE.Mesh(this.track(new THREE.BoxGeometry(alongX ? gw + 0.06 : 0.05, 0.07, alongX ? 0.05 : gd + 0.06)), bar);
-        m.position.set(alongX ? 0 : -gw / 2 + (gw * i) / n, room.height - 0.045, alongX ? cz - gd / 2 + (gd * i) / n : cz);
-        solid.add(m);
-      }
-    };
-    bars(Math.max(2, Math.round(gw / 1.4)), false);
-    bars(Math.max(2, Math.round(gd / 1.6)), true);
-
-    // Bancs
-    if (room.width >= 7 && room.depth >= 7) {
-      const wood = this.track(new THREE.MeshStandardMaterial({ color: night ? 0x6b5138 : 0xa67f55, roughness: 0.6 }));
-      const steel = this.track(new THREE.MeshStandardMaterial({ color: 0x2b2c2f, roughness: 0.5 }));
-      for (const x of room.width >= 10 ? [-room.width * 0.2, room.width * 0.2] : [room.width * 0.17]) {
-        const seat = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.5, 0.09, 1.9)), wood);
-        seat.position.set(x, 0.42, cz);
-        solid.add(seat);
-        for (const z of [-0.7, 0.7]) {
-          const leg = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.42, 0.38, 0.05)), steel);
-          leg.position.set(x, 0.19, cz + z);
-          solid.add(leg);
-        }
-      }
+    this.stops.forEach((stop, i) => { if (stop.room === index) group.add(this.buildWork(stop, room, i, reflective)); });
+    const reach = 0.28;
+    for (const b of [...plan.benches, ...(plan.plant ? [{ ...plan.plant, w: 0.4, d: 0.4 }] : [])]) {
+      const z = b.z + group.position.z;
+      this.solids.push({ x0: b.x - b.w / 2 - reach, x1: b.x + b.w / 2 + reach, z0: z - b.d / 2 - reach, z1: z + b.d / 2 + reach });
     }
-
-    room.placements.forEach((p) => {
-      const stop = this.stops.findIndex((t) => t.room === index && t.placement === p);
-      if (stop >= 0) solid.add(this.buildWork(this.stops[stop], s, stop));
-    });
-
-    // Passage vers la salle suivante
-    if (doors.north) solid.add(this.buildPassage(room, s));
-
-    this.scene.add(solid);
-    // Reflets : la salle est recopiée en miroir sous un sol légèrement translucide.
-    const mirror = solid.clone();
-    mirror.scale.y = -1;
-    this.scene.add(mirror);
+    this.placeProps(room, plan, group, props, reflective);
 
     if (room.panelWall && (room.text || room.name)) {
-      const f = wallFrame(s, room.panelWall);
-      const m = new THREE.Mesh(this.track(new THREE.PlaneGeometry(PANEL.width, PANEL.height)), this.basic({ map: this.track(panelTexture(room, this.font)), transparent: true, depthWrite: false }));
-      m.position.set(f.ox + f.dx * room.panelX + f.nx * 0.01, PANEL.y, f.oz + f.dz * room.panelX + f.nz * 0.01);
+      const f = wallAxes(room, room.panelWall);
+      const m = new THREE.Mesh(this.track(new THREE.PlaneGeometry(PANEL.width, PANEL.height)), this.basic({ map: this.track(panelTexture(room, this.font)), transparent: true, depthWrite: false, toneMapped: false }));
+      m.position.set(f.ox + f.dx * room.panelX + f.nx * 0.008, PANEL.y, f.oz + f.dz * room.panelX + f.nz * 0.008);
       m.rotation.y = f.rot;
       m.renderOrder = 3;
-      this.scene.add(m);
+      group.add(m);
     }
 
-    const [map, tile] = floorTexture(room.floor);
-    this.track(map);
-    const depth = room.depth + (doors.north ? GAP : 0);
-    map.repeat.set(room.width / tile, depth / tile);
-    const floor = new THREE.Mesh(this.shaded(room.width, depth, 0.42), this.basic({ map, vertexColors: true, transparent: true, opacity: room.floor === "parquet" ? 0.9 : 0.84, color: night ? 0xa09da3 : 0xffffff }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, 0, s.zS - depth / 2);
-    floor.renderOrder = 1;
-    floor.userData.floor = true;
-    this.pickables.push(floor);
-    this.scene.add(floor);
-  }
-
-  /** Plan subdivisé dont les bords sont assombris (occlusion ambiante). */
-  private shaded(w: number, d: number, strength: number) {
-    const g = this.track(new THREE.PlaneGeometry(w, d, 24, 24));
-    const p = g.attributes.position;
-    const colors = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) {
-      const edge = Math.min(w / 2 - Math.abs(p.getX(i)), d / 2 - Math.abs(p.getY(i)));
-      colors.fill(1 - strength * Math.exp(-edge / 0.8), i * 3, i * 3 + 3);
+    // La salle éclaire ses propres objets : on la photographie à 360° pour les reflets et le relief.
+    const target = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType });
+    const probe = new THREE.CubeCamera(0.1, 80, target);
+    probe.position.set(0, 1.7, group.position.z);
+    for (const m of reflective) if (!m.lightMap) m.visible = false;
+    probe.update(this.renderer, this.scene);
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const env = this.track(pmrem.fromCubemap(target.texture));
+    for (const m of reflective) {
+      m.visible = true;
+      m.envMap = env.texture;
+      // De nuit, bancs et cadres reçoivent aussi le débord des spots, que la capture au centre sous-estime.
+      if (night && !m.lightMap) m.envMapIntensity = 1.7;
+      m.needsUpdate = true;
     }
-    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    return g;
+    pmrem.dispose();
+    target.dispose();
   }
 
-  private buildWall(room: Room, s: RoomSpan, wall: WallId, doors: Doors) {
-    const len = wallLength(room, wall);
-    const door = doorSpan(room, wall, doors);
-    const shape = new THREE.Shape();
-    shape.moveTo(0, 0);
-    if (door) { shape.lineTo(door[0], 0); shape.lineTo(door[0], DOOR_HEIGHT); shape.lineTo(door[1], DOOR_HEIGHT); shape.lineTo(door[1], 0); }
-    shape.lineTo(len, 0);
-    shape.lineTo(len, room.height);
-    shape.lineTo(0, room.height);
-    const g = this.track(new THREE.ShapeGeometry(shape));
-    const uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / len, uv.getY(i) / room.height);
-    const m = new THREE.Mesh(g, this.basic({ map: this.track(wallTexture(room, wall, this.expo.works, doors)) }));
-    const f = wallFrame(s, wall);
-    m.position.set(f.ox, 0, f.oz);
-    m.rotation.y = f.rot;
-    m.userData.wall = true;
-    this.pickables.push(m);
-    return m;
+  private placeProps(room: Room, plan: ReturnType<typeof planRoom>, group: THREE.Group, props: Map<Prop, THREE.Object3D | null>, reflective: THREE.MeshStandardMaterial[]) {
+    const put = (name: Prop, place: (o: THREE.Object3D, size: THREE.Box3) => void) => {
+      const model = props.get(name);
+      if (!model || !propsOf[room.environment].includes(name)) return;
+      const o = model.clone();
+      o.traverse((n) => {
+        const mesh = n as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const m = this.track((mesh.material as THREE.MeshStandardMaterial).clone());
+        if (name === "canape") m.color.setScalar(3.2); // cuir très sombre d'origine
+        mesh.material = m;
+        reflective.push(m);
+      });
+      const holder = new THREE.Group();
+      holder.add(o);
+      place(holder, new THREE.Box3().setFromObject(model));
+      group.add(holder);
+    };
+    for (const b of plan.benches) put("canape", (o) => { o.position.set(b.x, 0, b.z); o.rotation.y = b.x < 0 ? -Math.PI / 2 : Math.PI / 2; });
+    const { plant } = plan;
+    if (plant) put("plante", (o, size) => { o.scale.setScalar(1.45); o.position.set(plant.x, -size.min.y * 1.45, plant.z); });
+    for (const z of plan.beams) for (const k of [-1, 1]) put("suspension", (o, size) => o.position.set(k * room.width * 0.36, room.height - 0.32 - size.max.y, z));
   }
 
-  private buildPassage(room: Room, s: RoomSpan) {
-    const g = new THREE.Group();
-    const base = new THREE.Color(room.wallColor).multiplyScalar(room.lighting === "soir" ? 0.55 : 0.8);
-    const side = this.basic({ color: base });
-    const top = this.basic({ color: base.clone().multiplyScalar(0.8) });
-    const z = s.zN - GAP / 2;
-    for (const k of [-1, 1]) {
-      const m = new THREE.Mesh(this.track(new THREE.PlaneGeometry(GAP, DOOR_HEIGHT)), side);
-      m.rotation.y = (-k * Math.PI) / 2;
-      m.position.set((k * DOOR_WIDTH) / 2, DOOR_HEIGHT / 2, z);
-      g.add(m);
-    }
-    const lintel = new THREE.Mesh(this.track(new THREE.PlaneGeometry(DOOR_WIDTH, GAP)), top);
-    lintel.rotation.x = Math.PI / 2;
-    lintel.position.set(0, DOOR_HEIGHT, z);
-    g.add(lintel);
-    return g;
-  }
-
-  private buildWork(stop: Stop, s: RoomSpan, index: number) {
+  private buildWork(stop: Stop, room: Room, index: number, reflective: THREE.MeshStandardMaterial[]) {
     const { placement: p, work } = stop;
     const [w, h] = [work.widthCm / 100, work.heightCm / 100];
+    const night = room.lighting === "soir";
+    const f = wallAxes(room, p.wall);
     const g = new THREE.Group();
-    const f = wallFrame(s, p.wall);
     g.position.set(f.ox + f.dx * p.x, p.y, f.oz + f.dz * p.x);
     g.rotation.y = f.rot;
+    const pick = (o: THREE.Mesh) => { o.userData.stop = index; this.pickables.push(o); g.add(o); return o; };
 
-    const material = this.basic({ color: 0x9a978f });
-    const face = new THREE.Mesh(this.track(new THREE.PlaneGeometry(w, h)), material);
-    const framed = p.frame !== "aucun";
-    face.position.z = framed ? 0.028 : 0.031;
-    face.userData.stop = index;
-    this.pickables.push(face);
-    g.add(face);
+    const t = frameWidth(work, p.frame);
+    // Ombre portée : la lumière vient d'en haut.
+    const margin = 0.3;
+    const [fw, fh] = [w + 2 * t, h + 2 * t];
+    const shadow = new THREE.Mesh(this.track(new THREE.PlaneGeometry(fw + 2 * margin, fh + 2 * margin)), this.basic({ map: this.track(shadowTexture(fw, fh, margin, night)), transparent: true, depthWrite: false }));
+    shadow.position.z = 0.003;
+    shadow.renderOrder = 2;
+    g.add(shadow);
+
+    // Les œuvres échappent au traitement des couleurs de la scène : elles restent fidèles à la photographie.
+    const material = this.basic({ color: 0x77746d, toneMapped: false });
+    const face = pick(new THREE.Mesh(this.track(new THREE.PlaneGeometry(w, h)), material));
     this.arts[index] = { material, image: work.image, aspect: w / h, room: stop.room, state: "idle" };
 
-    const wood = this.track(new THREE.MeshStandardMaterial({ color: frameColors[p.frame], roughness: p.frame === "or" ? 0.35 : 0.65, metalness: p.frame === "or" ? 0.45 : 0 }));
-    const box = (bw: number, bh: number, bd: number, x: number, y: number) => {
-      const m = new THREE.Mesh(this.track(new THREE.BoxGeometry(bw, bh, bd)), wood);
-      m.position.set(x, y, bd / 2);
-      m.userData.stop = index;
-      this.pickables.push(m);
-      g.add(m);
-    };
-    if (framed) {
-      const t = frameWidth(work, p.frame);
-      box(w + 2 * t, t, 0.05, 0, h / 2 + t / 2);
-      box(w + 2 * t, t, 0.05, 0, -h / 2 - t / 2);
-      box(t, h, 0.05, -w / 2 - t / 2, 0);
-      box(t, h, 0.05, w / 2 + t / 2, 0);
-    } else box(w, h, 0.03, 0, 0);
+    if (p.frame === "aucun") {
+      face.position.z = 0.0305;
+      const canvas = this.track(this.mats.standard("platre", frameColors.aucun));
+      reflective.push(canvas);
+      pick(new THREE.Mesh(this.track(new THREE.BoxGeometry(w, h, 0.03)), canvas)).position.z = 0.015;
+    } else {
+      face.position.z = 0.021;
+      const m = this.track(p.frame === "bois" ? this.mats.standard("chene") : new THREE.MeshStandardMaterial(p.frame === "or" ? { color: 0xd1a654, metalness: 1, roughness: 0.36 } : { color: frameColors[p.frame], roughness: 0.38 }));
+      reflective.push(m);
+      pick(new THREE.Mesh(this.track(frameGeometry(w, h, profiles[p.frame].map(([o, z]) => [o * t, z]))), m));
+    }
 
-    const label = new THREE.Mesh(this.track(new THREE.PlaneGeometry(0.2, 0.1125)), this.basic({ map: this.track(labelTexture(work, this.font)), color: 0xf4f4f4 }));
+    const label = pick(new THREE.Mesh(this.track(new THREE.PlaneGeometry(0.2, 0.1125)), this.basic({ map: this.track(labelTexture(work, this.font)), color: night ? 0xd8d4cc : 0xf2f1ee, toneMapped: false })));
     // Le cartel reste à hauteur de lecture, à droite du cadre.
-    label.position.set(w / 2 + frameWidth(work, p.frame) + 0.17, clamp(1.3, p.y - h / 2 + 0.06, p.y + h / 2) - p.y, 0.012);
-    label.userData.stop = index;
-    this.pickables.push(label);
-    g.add(label);
+    label.position.set(w / 2 + t + 0.17, clamp(1.3, p.y - h / 2 + 0.06, p.y + h / 2) - p.y, 0.006);
     return g;
   }
 
@@ -296,8 +294,6 @@ export class MuseumEngine {
   /** Charge les images de la salle courante et de ses voisines. */
   private loadAround(room: number) {
     const near = this.arts.filter((a) => Math.abs(a.room - room) <= 1);
-    const report = () => this.events.onProgress(near.filter((a) => a.state === "ready").length, near.length);
-    report();
     for (const a of near) {
       if (a.state !== "idle") continue;
       a.state = "loading";
@@ -312,7 +308,6 @@ export class MuseumEngine {
           a.material.needsUpdate = true;
         }
         this.dirty = true;
-        report();
       };
       this.loader.load(imageUrl(a.image, "small"), done, undefined, () => done());
     }
@@ -371,7 +366,8 @@ export class MuseumEngine {
   }
 
   private walk(x: number, z: number, aim: { yaw: number; pitch: number } | null) {
-    const path = this.route(x, z);
+    const direct = this.route(x, z);
+    const path = direct.flatMap((p, i) => detour(this.solids, i ? direct[i - 1] : { x: this.pos.x, z: this.pos.y }, p));
     if (this.reduced) {
       this.pos.set(x, z);
       if (aim) { this.yaw = aim.yaw; this.pitch = aim.pitch; }
@@ -386,7 +382,7 @@ export class MuseumEngine {
     this.pathSpeed = clamp(len / 2.6, 1.6, 6);
     this.path = path;
     this.aim = aim;
-    this.lookAhead = path.length > 1;
+    this.lookAhead = direct.length > 1;
     this.dirty = true;
   }
 
@@ -511,7 +507,8 @@ export class MuseumEngine {
     if (!hit.object.userData.floor) return;
     this.events.onManual();
     const s = this.spans[this.roomAt(hit.point.z)];
-    this.walk(clamp(hit.point.x, -s.w / 2 + BODY, s.w / 2 - BODY), clamp(hit.point.z, s.zN + BODY, s.zS - BODY), null);
+    const to = pushOut(this.solids, { x: clamp(hit.point.x, -s.w / 2 + BODY, s.w / 2 - BODY), z: clamp(hit.point.z, s.zN + BODY, s.zS - BODY) });
+    this.walk(to.x, to.z, null);
   }
 
   /** Avance en glissant le long des murs ; on ne change de salle que par un passage. */
@@ -524,7 +521,8 @@ export class MuseumEngine {
     if (!inside(z) && Math.abs(this.pos.x) > PASS) z = this.pos.y;
     const s = inside(z);
     const max = s ? s.w / 2 - BODY : PASS;
-    this.pos.set(clamp(this.pos.x + dx, -max, max), z);
+    const to = pushOut(this.solids, { x: clamp(this.pos.x + dx, -max, max), z });
+    this.pos.set(to.x, to.z);
   }
 
   /* ---------- Boucle ---------- */
@@ -532,6 +530,8 @@ export class MuseumEngine {
   private resize() {
     const [w, h] = [this.host.clientWidth || 1, this.host.clientHeight || 1];
     this.renderer.setSize(w, h, false);
+    const k = Math.min(1, this.pixelRatio * 0.6);
+    this.mirrorTarget.setSize(Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k)));
     this.camera.aspect = w / h;
     this.camera.fov = clamp(60 + (1 - w / h) * 26, 58, 74);
     this.camera.updateProjectionMatrix();
@@ -604,9 +604,48 @@ export class MuseumEngine {
     this.camera.rotation.set(this.pitch, this.yaw, 0);
     const [w, h] = [this.host.clientWidth || 1, this.host.clientHeight || 1];
     this.camera.setViewOffset(w, h, this.insetNow.right / 2, this.insetNow.bottom / 2, w, h);
+    if (this.mats.mirror.on.value) this.renderMirror(w, h);
     this.renderer.render(this.scene, this.camera);
+    this.adapt(dt);
     this.events.onMove(this.pos.x, this.pos.y, this.yaw);
   };
+
+  /** Image de la salle vue depuis dessous le sol, relue par le matériau du sol selon son poli. */
+  private renderMirror(w: number, h: number) {
+    const m = this.mirrorCamera;
+    m.fov = this.camera.fov;
+    m.aspect = this.camera.aspect;
+    m.near = this.camera.near;
+    m.far = this.camera.far;
+    m.position.set(this.pos.x, -this.eye, this.pos.y);
+    m.rotation.set(-this.pitch, this.yaw, 0);
+    m.setViewOffset(w, h, this.insetNow.right / 2, -this.insetNow.bottom / 2, w, h);
+    m.updateMatrixWorld();
+    this.mats.mirror.matrix.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
+    const marker = this.marker.visible;
+    this.marker.visible = false;
+    for (const f of this.floors) f.visible = false;
+    this.renderer.setRenderTarget(this.mirrorTarget);
+    this.renderer.render(this.scene, m);
+    this.renderer.setRenderTarget(null);
+    for (const f of this.floors) f.visible = true;
+    this.marker.visible = marker;
+  }
+
+  /** Sur une machine modeste : on réduit d'abord la définition, puis on simplifie les reflets. « ?hd » dans l'adresse l'empêche. */
+  private adapt(dt: number) {
+    this.slow.frames++;
+    this.slow.time += dt;
+    if (this.slow.frames < 45) return;
+    const average = this.slow.time / this.slow.frames;
+    this.slow = { time: 0, frames: 0 };
+    if (average < 0.034 || new URLSearchParams(location.search).has("hd")) return;
+    if (this.pixelRatio > 1) {
+      this.pixelRatio = Math.max(1, this.pixelRatio * 0.7);
+      this.renderer.setPixelRatio(this.pixelRatio);
+      this.resize();
+    } else this.mats.mirror.on.value = 0;
+  }
 
   dispose() {
     this.disposed = true;
@@ -615,6 +654,8 @@ export class MuseumEngine {
     this.observer.disconnect();
     this.arts.forEach((a) => a.material.map?.dispose());
     this.trash.forEach((x) => x.dispose());
+    this.mirrorTarget.dispose();
+    this.mats.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

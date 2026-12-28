@@ -1,5 +1,6 @@
 import { DOOR_HEIGHT, DOOR_WIDTH, PANEL, doorSpan, doorsOf, frameWidth, wallLength } from "@/lib/museum/layout";
-import { WALLS, frameColors, imageUrl, type Exhibition, type WallId } from "@/lib/museum/types";
+import { wallTone } from "@/lib/museum/environments";
+import { WALLS, floorTones, frameColors, imageUrl, type Exhibition, type WallId } from "@/lib/museum/types";
 
 /** Le mur le plus représentatif d'une exposition : celui qui porte la plus grande longueur d'œuvres. */
 export function bestWall(expo: Exhibition): { room: number; wall: WallId } | null {
@@ -35,7 +36,7 @@ export function WallElevation({ expo, room: index, wall, className }: { expo: Ex
         <radialGradient id={`h-${id}`}><stop offset="0" stopColor="#fff" stopOpacity=".34" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
         <linearGradient id={`v-${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0a0a10" stopOpacity=".22" /><stop offset=".5" stopColor="#0a0a10" stopOpacity="0" /><stop offset="1" stopColor="#0a0a10" stopOpacity=".16" /></linearGradient>
       </defs>
-      <rect x={-len} width={len * 3} y={-H} height={H * 2} fill={room.wallColor} />
+      <rect x={-len} width={len * 3} y={-H} height={H * 2} fill={wallTone(room)} />
       {hung.map((p) => { const w = expo.works[p.workId]; return <ellipse key={p.workId} cx={p.x} cy={H - p.y - 0.1} rx={Math.max(0.8, w.widthCm / 90)} ry={Math.max(0.9, w.heightCm / 85)} fill={`url(#h-${id})`} />; })}
       <rect x={-len} width={len * 3} y={0} height={H} fill={`url(#v-${id})`} />
       {door && <rect x={door[0]} y={H - DOOR_HEIGHT} width={DOOR_WIDTH} height={DOOR_HEIGHT} fill="#0a0a10" opacity=".55" />}
@@ -53,7 +54,7 @@ export function WallElevation({ expo, room: index, wall, className }: { expo: Ex
           </g>
         );
       })}
-      <rect x={-len} width={len * 3} y={H} height={floor + 1} fill={room.floor === "parquet" ? "#a98660" : room.floor === "beton" ? "#85888a" : "#d5d4ce"} />
+      <rect x={-len} width={len * 3} y={H} height={floor + 1} fill={floorTones[room.floor]} />
       <g transform={`translate(${person} ${H + 0.12}) scale(.8 1)`} fill="#121316" opacity=".88">
         <circle cy="-1.6" r=".11" />
         <path d="M-.07-1.46h.14q.16.03.17.2l.03.52q0 .06-.05.06t-.06-.06l-.05-.42-.02.5.03.64q0 .05-.06.05h-.05l-.05-.6-.05.6h-.05q-.06 0-.06-.05l.03-.64-.02-.5-.05.42q-.01.06-.06.06t-.05-.06l.03-.52q.01-.17.17-.2z" />

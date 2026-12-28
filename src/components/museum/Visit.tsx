@@ -42,9 +42,10 @@ export function Visit({ expo, exitHref, start = 0 }: { expo: Exhibition; exitHre
           onMove: (x, z, yaw) => marker.current?.setAttribute("transform", `translate(${x} ${z}) rotate(${(-yaw * 180) / Math.PI})`),
           onManual: () => { setAuto(false); setStop(null); setIntro(false); },
           onProgress: (n, total) => setProgress(total ? n / total : 1),
-        }, font);
+        }, font, start);
         engine.current = e;
-        if (start > 0) e.goToRoom(start);
+        await e.open();
+        if (!live) return;
         setStatus("ready");
       } catch (err) {
         console.error(err);
@@ -167,7 +168,7 @@ export function Visit({ expo, exitHref, start = 0 }: { expo: Exhibition; exitHre
             <button className="m-btn" disabled={status !== "ready"} onClick={() => setIntro(false)}>Visiter librement</button>
             {stops.length > 0 && <button className="m-btn-line" disabled={status !== "ready"} onClick={guided}>Suivre la visite guidée</button>}
           </div>
-          <div className="mt-5 h-0.5 bg-line-m" role="progressbar" aria-label="Chargement des œuvres" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="mt-5 h-0.5 bg-line-m" role="progressbar" aria-label="Préparation des salles" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
             <div className="h-full origin-left bg-signal transition-transform duration-500" style={{ transform: `scaleX(${progress})`, opacity: progress === 1 ? 0 : 1 }} />
           </div>
         </section>

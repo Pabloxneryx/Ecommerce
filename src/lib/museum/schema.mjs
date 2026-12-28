@@ -72,3 +72,8 @@ export const museumSchema = [
   `create index if not exists museum_rooms_expo_idx on museum_rooms(exhibition_id, position)`,
   `create index if not exists museum_works_artist_idx on museum_works(artist_id)`,
 ];
+
+// Ajouts apportés aux musées déjà créés. Sans effet s'ils sont déjà en place.
+export const museumUpgrades = [
+  `alter table museum_rooms add column if not exists environment text not null default 'verriere'`,
+];

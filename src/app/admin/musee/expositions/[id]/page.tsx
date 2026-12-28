@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { WallElevation, bestWall } from "@/components/museum/WallElevation";
 import { Composer } from "@/components/museum/admin/Composer";
+import { EnvironmentForm } from "@/components/museum/admin/EnvironmentForm";
 import { ExhibitionForm } from "@/components/museum/admin/ExhibitionForm";
 import { DeleteForm, Submit } from "@/components/museum/admin/forms";
 import { getExhibitionById, listArtists, listWorks } from "@/lib/museum/data";
@@ -61,6 +62,14 @@ export default async function ExhibitionAdminPage({ params }: PageProps<"/admin/
         </ol>
         <form action={addRoom} className="mt-6"><input type="hidden" name="id" value={id} /><Submit className="m-btn-line">Ajouter une salle</Submit></form>
       </section>
+
+      {expo.rooms.length > 0 && (
+        <section className="mt-16 border-t border-line-m pt-8">
+          <h2 className="text-2xl">Environnement</h2>
+          <p className="mb-5 mt-1.5 max-w-2xl text-sm leading-relaxed text-mute-m">Choisissez une ambiance pour toutes les salles. Pour en varier une seule, ouvrez-la et changez son environnement.</p>
+          <EnvironmentForm expoId={id} current={expo.rooms.every((r) => r.environment === expo.rooms[0].environment) ? expo.rooms[0].environment : null} />
+        </section>
+      )}
 
       <section className="mt-16 border-t border-line-m pt-8">
         <h2 className="text-2xl">Accrochage automatique</h2>

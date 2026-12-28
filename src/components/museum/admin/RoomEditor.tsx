@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { saveRoom } from "@/app/admin/musee/actions";
+import { applyEnvironment, environments, wallTone } from "@/lib/museum/environments";
 import { DOOR_HEIGHT, DOOR_WIDTH, EYE_LINE, PANEL, autoHang, clamp, conflicts, doorSpan, freeSpot, frameWidth, hangHeight, itemsOnWall, round, wallLength, workSize, type Doors } from "@/lib/museum/layout";
 import { WALLS, dimensions, floorNames, frameColors, frameNames, imageUrl, lightingNames, limits, wallColors, wallNames, type FloorId, type FrameId, type LightingId, type Placement, type Room, type WallId, type Work } from "@/lib/museum/types";
+import { EnvironmentPicker } from "./EnvironmentPicker";
 import { Field } from "./forms";
 
 type Props = { expoId: string; number: number; initial: Room; works: Work[]; doors: Doors; elsewhere: Record<string, number> };
@@ -151,7 +153,7 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
             ref={svg} viewBox={`-0.15 -0.15 ${len + 0.3} ${room.height + 0.6}`} className="block max-h-[62vh] w-full touch-none select-none bg-[#cfd3d1]"
             onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target as Element).hasAttribute("data-wall")) setSelected(null); }}
           >
-            <rect data-wall="" width={len} height={room.height} fill={room.wallColor} />
+            <rect data-wall="" width={len} height={room.height} fill={wallTone(room)} />
             <rect y={room.height} width={len} height=".12" fill="#77706a" />
             <g className="pointer-events-none" strokeWidth=".014">
               <line x1="0" x2={len} y1={room.height - EYE_LINE} y2={room.height - EYE_LINE} stroke="#fff" opacity=".7" />
@@ -200,6 +202,12 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
             </section>
           )}
 
+          <section className="mt-10 border-t border-line-m pt-7">
+            <h2 className="mb-1.5 text-xl">Environnement</h2>
+            <p className="mb-5 text-sm text-mute-m">Il règle l&apos;architecture, les couleurs, le sol et la lumière. Vous pouvez ensuite ajuster chaque détail.</p>
+            <EnvironmentPicker value={room.environment} onPick={(id) => commit(applyEnvironment(room, id))} />
+          </section>
+
           <section className="mt-10 grid gap-x-10 gap-y-5 border-t border-line-m pt-7 lg:grid-cols-2">
             <div className="space-y-5">
               <Field label="Nom de la salle"><input className="m-input" maxLength={120} value={room.name} onChange={(e) => patch({ name: e.target.value })} /></Field>
@@ -225,7 +233,8 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
               </div>
               <fieldset>
                 <legend className="mb-1.5 text-sm font-semibold">Couleur des murs</legend>
-                <div className="flex flex-wrap items-center gap-2">
+                {environments[room.environment].tone && <p className="text-sm text-mute-m">Cet environnement garde sa matière brute : {environments[room.environment].wall === "brique" ? "la brique" : "le béton"}.</p>}
+                <div hidden={Boolean(environments[room.environment].tone)} className="flex flex-wrap items-center gap-2 [&[hidden]]:hidden">
                   {wallColors.map((c) => <button key={c} type="button" aria-label={`Couleur ${c}`} aria-pressed={room.wallColor === c} onClick={() => patch({ wallColor: c })} className={`size-9 cursor-pointer border border-black/20 ${room.wallColor === c ? "outline-2 outline-offset-2 outline-signal" : ""}`} style={{ background: c }} />)}
                   <label className="ml-1 flex cursor-pointer items-center gap-2 text-sm">Autre<input type="color" value={room.wallColor} onChange={(e) => patch({ wallColor: e.target.value })} className="h-9 w-12 cursor-pointer border border-line-m bg-white p-1" /></label>
                 </div>

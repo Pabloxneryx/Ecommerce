@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { WallElevation, bestWall } from "@/components/museum/WallElevation";
 import { WorkFigure } from "@/components/museum/WorkFigure";
 import { getPublished, listArtists } from "@/lib/museum/data";
+import { wallTone } from "@/lib/museum/environments";
 import { tour } from "@/lib/museum/layout";
 import { imageUrl } from "@/lib/museum/types";
 
@@ -42,7 +43,7 @@ export default async function ExhibitionPage({ params }: PageProps<"/musee/expos
       </div>
       {expo.rooms.map((room, i) => (
         <section key={room.id} className="mt-20 px-5 sm:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-3 border-t-8 pt-5" style={{ borderColor: room.wallColor }}>
+          <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-3 border-t-8 pt-5" style={{ borderColor: wallTone(room) }}>
             <div className="max-w-2xl">
               <h2 className="text-3xl">{i + 1}. {room.name}</h2>
               {room.text && <p className="mt-3 whitespace-pre-line leading-relaxed">{room.text}</p>}
