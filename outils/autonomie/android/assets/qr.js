@@ -1190,7 +1190,7 @@ var qrcode = function() {
       while (offset < num.length && num[offset] == 0) {
         offset += 1;
       }
-      var _num = new Array(num.length - offset + shift);
+      var _num = new Array(num.length - offset + shift).fill(0); // modifié : évite undefined ^ x
       for (var i = 0; i < num.length - offset; i += 1) {
         _num[i] = num[i + offset];
       }
@@ -1209,7 +1209,7 @@ var qrcode = function() {
 
     _this.multiply = function(e) {
 
-      var num = new Array(_this.getLength() + e.getLength() - 1);
+      var num = new Array(_this.getLength() + e.getLength() - 1).fill(0); // modifié : évite undefined ^ x
 
       for (var i = 0; i < _this.getLength(); i += 1) {
         for (var j = 0; j < e.getLength(); j += 1) {
