@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fr.carnet.autonomie" android:versionCode="1" android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
+  <!-- Sert uniquement au partage Wi-Fi local : la page elle-même ne charge rien depuis Internet. -->
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <application android:label="Carnet d'autonomie" android:icon="@drawable/icon" android:theme="@style/App" android:allowBackup="false" android:hasCode="true">
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <intent-filter android:label="Ajouter au Carnet d'autonomie"><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
+      <intent-filter android:label="Ajouter au Carnet d'autonomie"><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="content" android:mimeType="text/plain"/></intent-filter>
+    </activity>
+    <provider android:name=".ShareProvider" android:authorities="fr.carnet.autonomie.partage" android:exported="false" android:grantUriPermissions="true"/>
+  </application>
+</manifest>

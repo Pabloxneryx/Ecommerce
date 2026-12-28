@@ -1,0 +1,5 @@
+out/
+assets/index.html
+*.apk
+*.idsig
+*.jks
