@@ -1,0 +1,3 @@
+<div class="adm-tete"><h1>Administration</h1><form method="post" action="/admin"><input type="hidden" name="jeton" value="<?= e(jeton()) ?>"><button name="action" value="deconnexion" class="petit">Se déconnecter</button></form></div>
+<nav class="onglets" aria-label="Administration"><?php foreach (['adhesions' => ['/admin', 'Adhésions'], 'programme' => ['/admin/programme', 'Programme'], 'messages' => ['/admin/messages', 'Messages']] as $k => [$u, $l]): ?><a href="<?= $u ?>"<?= $onglet === $k ? ' aria-current="page"' : '' ?>><?= $l ?></a><?php endforeach ?></nav>
+<?php if ($avis): ?><p class="avis" role="status"><?= e($avis) ?></p><?php endif ?>

@@ -1,0 +1,1 @@
+<section class="simple"><?= epreuve(404, 6, 3, false) ?><h1>Cette page n'existe pas</h1><p class="chapo">Le lien est peut-être ancien : le site vient d'être refait.</p><p><a class="bouton" href="/">Aller à l'accueil</a></p></section>

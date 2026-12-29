@@ -1,0 +1,3 @@
+/app/config.php
+/app/donnees/*
+!/app/donnees/.htaccess

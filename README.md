@@ -1,3 +1,5 @@
+> Le site de l'association **Atelier des Beaux-Arts** (PHP et MySQL, pour OVH mutualisé) est un projet séparé, dans [`atelier-des-beaux-arts/`](atelier-des-beaux-arts/LISEZMOI.md).
+
 # Nocéa · boutique e-commerce
 
 Boutique DTC « rituels du sommeil » : Next.js 16 (App Router) + Tailwind 4 + Postgres Neon, déployée sur Vercel.
