@@ -1,5 +1,7 @@
 # Cimaise
 
+> Cette version Next.js sert de référence. Pour un hébergement OVH mutualisé, installez [`cimaise-php/`](../cimaise-php/LISEZMOI.md), qui contient aussi l'administration complète.
+
 Plateforme où chaque artiste visuel crée et héberge son site : œuvres, démarche, expositions, contact.
 Next.js 16 et Postgres. Application indépendante de la boutique Nocéa située à la racine du dépôt.
 

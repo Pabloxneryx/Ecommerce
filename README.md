@@ -49,3 +49,5 @@ Les 162 skills [nexscope-ai/eCommerce-Skills](https://github.com/nexscope-ai/eCo
 ## Cimaise
 
 Le dossier [`cimaise/`](cimaise/README.md) contient une seconde application, indépendante : une plateforme de sites pour artistes visuels.
+
+Le dossier [`cimaise-php/`](cimaise-php/LISEZMOI.md) est la version à installer chez OVH : la même plateforme réécrite en PHP et MySQL, avec son administration. `cimaise/` reste comme référence.
