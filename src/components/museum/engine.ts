@@ -48,7 +48,7 @@ export type EngineEvents = {
   onManual: () => void;
   onProgress: (loaded: number, total: number) => void;
   /** Avancement du rendu photo : null s'il n'est pas disponible, sinon de 0 à 1. */
-  onPhoto?: (progress: number | null) => void;
+  onPhoto?: (progress: number | null, on?: boolean) => void;
 };
 
 type Art = { material: THREE.MeshBasicMaterial; image: string; aspect: number; room: number; state: "idle" | "loading" | "ready"; small?: THREE.Texture };
@@ -64,18 +64,22 @@ export class MuseumEngine {
   private marker: THREE.Mesh;
   private overlay = new THREE.Scene();
   private photo: PhotoRenderer | null = null;
-  private photoOn = true;
+  private photoOn = false;
+  private preparing = false;
   private photoRooms: PhotoRoom[] = [];
   private still = 0;
   private tracing = false;
-  private struggling = { time: 0, pace: 0 };
+  private tracedFor = 0;
   private redraw = false;
   private mats: Materials;
   private floors: THREE.Mesh[] = [];
   private solids: Solid[] = [];
   private mirrorCamera = new THREE.PerspectiveCamera();
   private mirrorTarget = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  private pixelRatio = Math.min(window.devicePixelRatio, 2);
+  private touch = window.matchMedia("(pointer: coarse)").matches;
+  private pixelRatio = Math.min(window.devicePixelRatio, this.touch ? 1.25 : 1.5);
+  private mirrorScale = 0.5;
+  private hovered: PointerEvent | null = null;
   private slow = { time: 0, frames: 0 };
   private pickables: THREE.Object3D[] = [];
   private arts: Art[] = [];
@@ -159,22 +163,32 @@ export class MuseumEngine {
     this.mats.mirror.on.value = 1;
     this.bindInput();
     this.raf = requestAnimationFrame(this.tick);
-    void this.preparePhoto();
+    // Proposé partout, mais lancé d'office seulement sur ordinateur : sur téléphone il chauffe et vide la batterie.
+    if (PhotoRenderer.supported(this.renderer)) {
+      this.photoOn = Boolean(this.events.onPhoto) && !this.touch;
+      this.events.onPhoto?.(0, this.photoOn);
+    }
   }
 
-  /** Le rendu photo se prépare une fois la salle ouverte, sans retarder la visite. */
+  /** Préparé à la première vraie pause du visiteur, sans retarder la visite. */
   private async preparePhoto() {
-    if (!PhotoRenderer.supported(this.renderer)) return;
-    await new Promise((ok) => setTimeout(ok, 700));
-    if (this.disposed) return;
+    this.preparing = true;
     const photo = await PhotoRenderer.create(this.renderer, this.scene, this.photoRooms, this.mats.sky(), () => !this.disposed);
     if (this.disposed) return photo?.dispose();
     this.photo = photo;
-    if (photo) this.events.onPhoto?.(0);
+    if (!photo) this.stopPhoto();
   }
 
   /** Active ou coupe le rendu photo à l'arrêt. */
   setPhoto(on: boolean) { this.photoOn = on; this.dirty = true; }
+
+  private stopPhoto() {
+    this.photo?.dispose();
+    this.photo = null;
+    this.photoOn = this.tracing = false;
+    this.dirty = true;
+    this.events.onPhoto?.(null);
+  }
 
   /** Calcul dans un fil séparé, ou sur place si le navigateur le refuse. */
   private solve(scenes: LightScene[]): Promise<Lighting>[] {
@@ -520,7 +534,7 @@ export class MuseumEngine {
       el.setPointerCapture(e.pointerId);
     }, opt);
     el.addEventListener("pointermove", (e) => {
-      if (!drag) return e.pointerType === "mouse" ? this.hover(e) : undefined;
+      if (!drag) return e.pointerType === "mouse" ? void (this.hovered = e) : undefined;
       if (e.pointerId !== drag.id) return;
       const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
       drag.moved += Math.abs(dx) + Math.abs(dy);
@@ -529,6 +543,7 @@ export class MuseumEngine {
       if (drag.moved < 6) return;
       this.marker.visible = false;
       el.style.cursor = "grabbing";
+      this.hovered = null;
       if (this.aim || this.path.length) this.manual();
       const k = 1.7 / this.host.clientHeight;
       this.yaw += dx * k;
@@ -543,7 +558,7 @@ export class MuseumEngine {
       if (click) this.click(e);
     }, opt);
     el.addEventListener("pointercancel", () => { drag = null; }, opt);
-    el.addEventListener("pointerleave", () => { this.marker.visible = false; this.redraw = true; }, opt);
+    el.addEventListener("pointerleave", () => { this.hovered = null; this.marker.visible = false; this.redraw = true; }, opt);
 
     if (!this.keyboard) return;
     window.addEventListener("keydown", (e) => {
@@ -604,7 +619,7 @@ export class MuseumEngine {
   private resize() {
     const [w, h] = [this.host.clientWidth || 1, this.host.clientHeight || 1];
     this.renderer.setSize(w, h, false);
-    const k = Math.min(1, this.pixelRatio * 0.6);
+    const k = Math.min(1, this.pixelRatio * this.mirrorScale);
     this.mirrorTarget.setSize(Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k)));
     this.camera.aspect = w / h;
     this.camera.fov = clamp(60 + (1 - w / h) * 26, 58, 74);
@@ -617,6 +632,7 @@ export class MuseumEngine {
     const before = this.last;
     const dt = Math.min(0.05, (now - before) / 1000);
     this.last = now;
+    if (this.hovered) { this.hover(this.hovered); this.hovered = null; } // une seule recherche par image
     const ease = 1 - Math.exp(-dt * 6);
     const down = (...c: string[]) => (c.some((k) => this.keys.has(k)) ? 1 : 0);
 
@@ -673,7 +689,8 @@ export class MuseumEngine {
       this.events.onRoom(room);
       this.loadAround(room);
     }
-    if (!this.dirty) return this.rest(now - before);
+    if (!this.dirty) return this.rest(now, now - before);
+    const moving = this.still === 0; // deux images d'affilée en mouvement : la durée mesurée est bien celle du rendu
     this.dirty = this.redraw = false;
     this.still = 0;
     if (this.tracing) { this.tracing = false; this.events.onPhoto?.(0); }
@@ -683,7 +700,7 @@ export class MuseumEngine {
     this.camera.setViewOffset(w, h, this.insetNow.right / 2, this.insetNow.bottom / 2, w, h);
     if (this.mats.mirror.on.value) this.renderMirror(w, h);
     this.draw(0);
-    this.adapt(dt);
+    if (moving) this.adapt(now - before);
     this.events.onMove(this.pos.x, this.pos.y, this.yaw);
   };
 
@@ -697,33 +714,24 @@ export class MuseumEngine {
   }
 
   /** Le regard est posé : on calcule la même vue par lancer de chemins. */
-  private rest(ms: number) {
+  private rest(now: number, ms: number) {
     this.still += ms;
     const p = this.photo;
     const loading = this.arts.some((a) => Math.abs(a.room - this.room) <= 2 && a.state === "loading");
-    if (p && this.photoOn && !this.tracing && !loading && this.still > 250) {
+    if (this.photoOn && !p && !this.preparing && !loading && this.still > 1200) void this.preparePhoto();
+    if (p && this.photoOn && !this.tracing && !loading && this.still > 600) {
       p.start(this.camera, this.arts[this.focused]?.material ?? null);
       this.tracing = true;
-      this.struggling = { time: 0, pace: 40 };
+      this.tracedFor = 0;
     } else if (p && this.tracing && p.samples < SAMPLES) {
-      if (p.step(ms)) {
+      if (p.step(now)) {
         // L'image évolue de moins en moins : inutile de la débruiter à chaque passe.
-        if (p.samples < 48 || p.samples % 8 === 0) this.redraw = true;
+        if ([3, 5, 8, 12, 20, 32].includes(p.samples) || p.samples % 32 === 0) this.redraw = true;
         this.events.onPhoto?.(p.samples / SAMPLES);
       }
       // Carte graphique trop lente : on revient au rendu temps réel seul, sauf « ?hd ».
-      const s = this.struggling;
-      s.time += Math.min(ms, 3000);
-      s.pace += (ms - s.pace) * 0.1;
-      const late = (s.time > 3000 && s.pace > 110) || (s.time > 10_000 && p.samples < 8);
-      if (late && !document.hidden && !new URLSearchParams(location.search).has("hd")) {
-        p.dispose();
-        this.photo = null;
-        this.tracing = false;
-        this.dirty = true;
-        this.events.onPhoto?.(null);
-        return;
-      }
+      this.tracedFor += Math.min(ms, 2000);
+      if (this.tracedFor > 5000 && p.samples < 4 && !document.hidden && !new URLSearchParams(location.search).has("hd")) return this.stopPhoto();
     }
     if (!this.redraw) return;
     this.redraw = false;
@@ -750,19 +758,25 @@ export class MuseumEngine {
     for (const f of this.floors) f.visible = true;
   }
 
-  /** Sur une machine modeste : on réduit d'abord la définition, puis on simplifie les reflets. « ?hd » dans l'adresse l'empêche. */
-  private adapt(dt: number) {
+  /** Fluidité d'abord : si les images tardent, on allège par paliers la définition puis les reflets. « ?hd » dans l'adresse l'empêche. */
+  private adapt(ms: number) {
+    if (ms > 3000) return; // onglet resté en arrière-plan
     this.slow.frames++;
-    this.slow.time += dt;
-    if (this.slow.frames < 45) return;
+    this.slow.time += ms;
+    // Très lent : inutile d'attendre vingt images.
+    if (this.slow.frames < 20 && this.slow.time < 900) return;
     const average = this.slow.time / this.slow.frames;
+    const enough = this.slow.frames >= 5;
     this.slow = { time: 0, frames: 0 };
-    if (average < 0.034 || new URLSearchParams(location.search).has("hd")) return;
-    if (this.pixelRatio > 1) {
-      this.pixelRatio = Math.max(1, this.pixelRatio * 0.7);
-      this.renderer.setPixelRatio(this.pixelRatio);
-      this.resize();
-    } else this.mats.mirror.on.value = 0;
+    if (!enough && average < 200) return;
+    if (average < 22 || new URLSearchParams(location.search).has("hd")) return;
+    if (this.pixelRatio > 1) this.pixelRatio = average > 45 ? 1 : Math.max(1, this.pixelRatio * 0.8);
+    else if (this.mirrorScale > 0.3) this.mirrorScale = 0.3;
+    else if (this.mats.mirror.on.value && average > 28) this.mats.mirror.on.value = 0;
+    else if (this.pixelRatio > 0.65 && average > 28) this.pixelRatio = Math.max(0.65, this.pixelRatio * 0.8);
+    else return;
+    this.renderer.setPixelRatio(this.pixelRatio);
+    this.resize();
   }
 
   dispose() {

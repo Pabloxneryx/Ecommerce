@@ -10,7 +10,7 @@ export type PhotoRole = "skip" | "art" | "label";
 
 /** Téléphones et tablettes : textures et finesse réduites, pour ménager mémoire et batterie. */
 const light = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-export const SAMPLES = light ? 160 : 320;
+export const SAMPLES = light ? 96 : 192;
 const SIZE = light ? 512 : 1024;
 const pause = () => new Promise((ok) => setTimeout(ok));
 
@@ -63,9 +63,11 @@ export class PhotoRenderer {
   private artLayers!: THREE.DataArrayTexture;
   private canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
   private sent = false;
-  private tiles = 6;
+  /** Hauteur des bandes, en lignes : petite au départ, elle grandit si la carte graphique suit. */
+  private rows = 24;
+  private fence: WebGLSync | null = null;
+  private sentAt = 0;
   private tile = 0;
-  private perFrame = 1;
 
   static supported(renderer: THREE.WebGLRenderer) {
     const gl = renderer.getContext();
@@ -300,7 +302,7 @@ export class PhotoRenderer {
   /** Nouveau point de vue : l'accumulation repart de zéro. */
   start(camera: THREE.PerspectiveCamera, focus: THREE.Material | null) {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    const k = Math.min(1, Math.sqrt((light ? 1_000_000 : 2_400_000) / (size.x * size.y)));
+    const k = Math.min(1, Math.sqrt((light ? 700_000 : 1_700_000) / (size.x * size.y)));
     const [w, h] = [Math.max(2, Math.round(size.x * k)), Math.max(2, Math.round(size.y * k))];
     if (!this.targets.length) {
       const options = { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false } as const;
@@ -319,11 +321,26 @@ export class PhotoRenderer {
     this.samples = this.tile = 0;
   }
 
-  /** Calcule une part d'image, dosée selon le temps de la précédente pour que la page reste fluide. Vrai si une image complète est prête. */
-  step(ms: number) {
-    if (ms > 45) { if (this.perFrame > 1) this.perFrame--; else this.tiles = Math.min(24, this.tiles + 2); } else if (ms < 24) { if (this.tiles > 1) this.tiles--; else this.perFrame = Math.min(4, this.perFrame + 1); }
-    let complete = false;
-    for (let n = 0; n < this.perFrame && this.samples < SAMPLES; n++) complete = this.part() || complete;
+  /**
+   * Calcule une bande d'image, dès que la carte graphique a fini la précédente. La hauteur des bandes suit le temps
+   * réellement mesuré, pour n'occuper qu'une partie de chaque image affichée. Vrai si une passe complète est prête.
+   */
+  step(now: number) {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (this.fence) {
+      const state = gl.clientWaitSync(this.fence, 0, 0);
+      if (state === gl.TIMEOUT_EXPIRED) return false;
+      gl.deleteSync(this.fence);
+      this.fence = null;
+      // La fin n'est constatée qu'à l'image suivante : au-delà d'une image et demie, la bande était trop haute.
+      const spent = now - this.sentAt;
+      this.rows = spent > 26 ? Math.max(8, this.rows * Math.max(0.3, 18 / spent)) : Math.min(this.targets[0].height, this.rows * 1.12);
+    }
+    if (this.samples >= SAMPLES) return false;
+    const complete = this.part();
+    this.sentAt = now;
+    this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
     return complete;
   }
 
@@ -332,9 +349,8 @@ export class PhotoRenderer {
     const u = this.tracer.uniforms;
     [u.previous.value, u.previousAlbedo.value, u.previousNormal.value] = previous.textures;
     u.sampleIndex.value = this.samples;
-    // Le découpage peut changer en cours d'image : on suit la hauteur déjà calculée.
     const from = this.tile;
-    const to = Math.min(next.height, from + Math.ceil(next.height / this.tiles));
+    const to = Math.min(next.height, from + Math.round(this.rows));
     next.scissorTest = true;
     next.scissor.set(0, from, next.width, to - from);
     this.draw(this.tracer, next);

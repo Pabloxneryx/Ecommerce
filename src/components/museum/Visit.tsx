@@ -44,7 +44,7 @@ export function Visit({ expo, exitHref, start = 0 }: { expo: Exhibition; exitHre
           onMove: (x, z, yaw) => marker.current?.setAttribute("transform", `translate(${x} ${z}) rotate(${(-yaw * 180) / Math.PI})`),
           onManual: () => { setAuto(false); setStop(null); setIntro(false); },
           onProgress: (n, total) => setProgress(total ? n / total : 1),
-          onPhoto: (p) => setPhoto(p === null ? null : Math.round(p * 20) / 20),
+          onPhoto: (p, on) => { setPhoto(p === null ? null : Math.round(p * 20) / 20); if (on !== undefined) setPhotoOn(on); },
         }, font, start);
         engine.current = e;
         await e.open();
