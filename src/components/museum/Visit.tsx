@@ -25,6 +25,8 @@ export function Visit({ expo, exitHref, start = 0 }: { expo: Exhibition; exitHre
   const [open, setOpen] = useState<"plan" | "list" | null>(null);
   const [auto, setAuto] = useState(false);
   const [zoom, setZoom] = useState(false);
+  const [photo, setPhoto] = useState<number | null>(null);
+  const [photoOn, setPhotoOn] = useState(true);
 
   useEffect(() => {
     let live = true;
@@ -42,6 +44,7 @@ export function Visit({ expo, exitHref, start = 0 }: { expo: Exhibition; exitHre
           onMove: (x, z, yaw) => marker.current?.setAttribute("transform", `translate(${x} ${z}) rotate(${(-yaw * 180) / Math.PI})`),
           onManual: () => { setAuto(false); setStop(null); setIntro(false); },
           onProgress: (n, total) => setProgress(total ? n / total : 1),
+          onPhoto: (p) => setPhoto(p === null ? null : Math.round(p * 20) / 20),
         }, font, start);
         engine.current = e;
         await e.open();
@@ -124,6 +127,12 @@ export function Visit({ expo, exitHref, start = 0 }: { expo: Exhibition; exitHre
           </div>
         </div>
         <div className="pointer-events-auto flex shrink-0 gap-px">
+          {photo !== null && (
+            <button className="m-chip relative" aria-pressed={photoOn} title="À l'arrêt, l'image est recalculée avec une lumière physique" onClick={() => { engine.current?.setPhoto(!photoOn); setPhotoOn(!photoOn); }}>
+              Rendu photo<span className="hidden sm:inline">{photoOn ? "" : " coupé"}</span>
+              {photoOn && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-signal transition-transform duration-300" style={{ transform: `scaleX(${photo})` }} />}
+            </button>
+          )}
           <button className="m-chip" aria-expanded={open === "plan"} onClick={() => toggle("plan")}>Plan</button>
           <button className="m-chip" aria-expanded={open === "list"} onClick={() => toggle("list")}>Œuvres</button>
         </div>

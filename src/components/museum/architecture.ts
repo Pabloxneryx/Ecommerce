@@ -362,6 +362,7 @@ function buildGlass({ room, plan, mats, keep }: Ctx, group: THREE.Group, add: Ad
     const [w, d] = [g.x1 - g.x0, g.z1 - g.z0];
     const [cx, cz] = [(g.x0 + g.x1) / 2, (g.z0 + g.z1) / 2];
     const p = add(new THREE.PlaneGeometry(w, d), pane);
+    p.userData.pane = true;
     p.rotation.x = Math.PI / 2;
     p.position.set(cx, top, cz);
     for (const k of [-1, 1]) {

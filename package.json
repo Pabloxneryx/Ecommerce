@@ -15,7 +15,8 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "three-mesh-bvh": "0.10.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

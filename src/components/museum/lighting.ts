@@ -21,7 +21,14 @@ export type LightScene = {
   night: boolean;
 };
 export type LightMap = { w: number; h: number; data: Float32Array };
-export type Lighting = { maps: Record<SurfaceId, LightMap> };
+export type Lighting = { maps: Record<SurfaceId, LightMap>; /** Exposition et balance des blancs appliquées aux cartes. */ white: number[]; tinge: number };
+
+/** Applique à une source l'exposition retenue pour la salle. */
+export function grade({ white, tinge }: Lighting, c: Vec): Vec {
+  const v = c.map((x, k) => x * white[k]);
+  const g = (v[0] + v[1] + v[2]) / 3;
+  return [g + (v[0] - g) * tinge, g + (v[1] - g) * tinge, g + (v[2] - g) * tinge];
+}
 
 type Surface = { id: SurfaceId; o: Vec; u: Vec; v: Vec; n: Vec; lu: number; lv: number };
 
@@ -241,5 +248,5 @@ export function solveLighting(sc: LightScene): Lighting {
     for (let k = 0; k < 3; k++) c[i + k] = (g + (c[i + k] - g) * 0.4) * (sc.night ? 1 : 1.25);
   }
   for (let i = 0; i < maps.floor.data.length; i++) maps.floor.data[i] *= 0.82;
-  return { maps };
+  return { maps, white, tinge };
 }

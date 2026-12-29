@@ -5,6 +5,7 @@ import { WALLS, frameColors, imageUrl, type Exhibition, type FrameId, type Room,
 import { buildRoom, frameGeometry, lightScene, onWall, planRoom, wallAxes, wallFinish } from "./architecture";
 import { solveLighting, type LightScene, type Lighting } from "./lighting";
 import { Materials, floors, type SurfaceName } from "./materials";
+import { PhotoRenderer, SAMPLES, type PhotoRoom } from "./photo";
 import { detour, pushOut, type Solid } from "./obstacles";
 import { GAP, spans, type RoomSpan } from "./plan-geometry";
 import { labelTexture, panelTexture, shadowTexture } from "./textures";
@@ -46,6 +47,8 @@ export type EngineEvents = {
   /** L'utilisateur a repris la main : la visite guidée s'interrompt. */
   onManual: () => void;
   onProgress: (loaded: number, total: number) => void;
+  /** Avancement du rendu photo : null s'il n'est pas disponible, sinon de 0 à 1. */
+  onPhoto?: (progress: number | null) => void;
 };
 
 type Art = { material: THREE.MeshBasicMaterial; image: string; aspect: number; room: number; state: "idle" | "loading" | "ready"; small?: THREE.Texture };
@@ -59,6 +62,14 @@ export class MuseumEngine {
   private ray = new THREE.Raycaster();
   private loader = new THREE.TextureLoader();
   private marker: THREE.Mesh;
+  private overlay = new THREE.Scene();
+  private photo: PhotoRenderer | null = null;
+  private photoOn = true;
+  private photoRooms: PhotoRoom[] = [];
+  private still = 0;
+  private tracing = false;
+  private struggling = { time: 0, pace: 0 };
+  private redraw = false;
   private mats: Materials;
   private floors: THREE.Mesh[] = [];
   private solids: Solid[] = [];
@@ -111,7 +122,7 @@ export class MuseumEngine {
     this.marker.rotation.x = -Math.PI / 2;
     this.marker.renderOrder = 5;
     this.marker.visible = false;
-    this.scene.add(this.marker);
+    this.overlay.add(this.marker);
     this.placeAtEntrance(start);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
@@ -148,7 +159,22 @@ export class MuseumEngine {
     this.mats.mirror.on.value = 1;
     this.bindInput();
     this.raf = requestAnimationFrame(this.tick);
+    void this.preparePhoto();
   }
+
+  /** Le rendu photo se prépare une fois la salle ouverte, sans retarder la visite. */
+  private async preparePhoto() {
+    if (!PhotoRenderer.supported(this.renderer)) return;
+    await new Promise((ok) => setTimeout(ok, 700));
+    if (this.disposed) return;
+    const photo = await PhotoRenderer.create(this.renderer, this.scene, this.photoRooms, this.mats.sky(), () => !this.disposed);
+    if (this.disposed) return photo?.dispose();
+    this.photo = photo;
+    if (photo) this.events.onPhoto?.(0);
+  }
+
+  /** Active ou coupe le rendu photo à l'arrêt. */
+  setPhoto(on: boolean) { this.photoOn = on; this.dirty = true; }
 
   /** Calcul dans un fil séparé, ou sur place si le navigateur le refuse. */
   private solve(scenes: LightScene[]): Promise<Lighting>[] {
@@ -180,6 +206,10 @@ export class MuseumEngine {
     const built = buildRoom({ room, doors, plan, light, mats: this.mats, keep: (x) => this.track(x) });
     const { group, reflective } = built;
     group.position.z = (s.zS + s.zN) / 2;
+    let pane: THREE.MeshBasicMaterial | undefined;
+    group.traverse((o) => { if (o.userData.pane) pane = (o as THREE.Mesh).material as THREE.MeshBasicMaterial; });
+    const c = pane?.color ?? new THREE.Color(0);
+    this.photoRooms.push({ z: group.position.z, zN: s.zN, scene: lightScene(room, this.expo.works, doors, plan), light, pane: [c.r, c.g, c.b], sky: Boolean(pane?.map) });
     built.floor.userData.floor = true;
     this.floors.push(built.floor);
     this.pickables.push(built.floor, ...built.walls);
@@ -199,6 +229,7 @@ export class MuseumEngine {
       m.position.set(f.ox + f.dx * room.panelX + f.nx * 0.008, PANEL.y, f.oz + f.dz * room.panelX + f.nz * 0.008);
       m.rotation.y = f.rot;
       m.renderOrder = 3;
+      m.userData.photo = "label";
       group.add(m);
     }
 
@@ -262,11 +293,13 @@ export class MuseumEngine {
     const shadow = new THREE.Mesh(this.track(new THREE.PlaneGeometry(fw + 2 * margin, fh + 2 * margin)), this.basic({ map: this.track(shadowTexture(fw, fh, margin, night)), transparent: true, depthWrite: false }));
     shadow.position.z = 0.003;
     shadow.renderOrder = 2;
+    shadow.userData.photo = "skip"; // le rendu photo calcule la vraie
     g.add(shadow);
 
     // Les œuvres échappent au traitement des couleurs de la scène : elles restent fidèles à la photographie.
     const material = this.basic({ color: 0x77746d, toneMapped: false });
     const face = pick(new THREE.Mesh(this.track(new THREE.PlaneGeometry(w, h)), material));
+    face.userData.photo = "art";
     this.arts[index] = { material, image: work.image, aspect: w / h, room: stop.room, state: "idle" };
 
     const plain = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.38, ...extra });
@@ -293,6 +326,7 @@ export class MuseumEngine {
     }
 
     const label = pick(new THREE.Mesh(this.track(new THREE.PlaneGeometry(0.2, 0.1125)), this.basic({ map: this.track(labelTexture(work, this.font)), color: night ? 0xd8d4cc : 0xf2f1ee, toneMapped: false })));
+    label.userData.photo = "label";
     // Le cartel reste à hauteur de lecture, à droite du cadre.
     label.position.set(w / 2 + t + 0.17, clamp(1.3, p.y - h / 2 + 0.06, p.y + h / 2) - p.y, 0.006);
     return g;
@@ -311,7 +345,8 @@ export class MuseumEngine {
 
   /** Charge les images de la salle courante et de ses voisines. */
   private loadAround(room: number) {
-    const near = this.arts.filter((a) => Math.abs(a.room - room) <= 1);
+    // Deux salles : c'est ce qu'on aperçoit par l'enfilade des portes.
+    const near = this.arts.filter((a) => Math.abs(a.room - room) <= 2);
     for (const a of near) {
       if (a.state !== "idle") continue;
       a.state = "loading";
@@ -508,7 +543,7 @@ export class MuseumEngine {
       if (click) this.click(e);
     }, opt);
     el.addEventListener("pointercancel", () => { drag = null; }, opt);
-    el.addEventListener("pointerleave", () => { this.marker.visible = false; this.dirty = true; }, opt);
+    el.addEventListener("pointerleave", () => { this.marker.visible = false; this.redraw = true; }, opt);
 
     if (!this.keyboard) return;
     window.addEventListener("keydown", (e) => {
@@ -536,7 +571,7 @@ export class MuseumEngine {
     this.renderer.domElement.style.cursor = hit?.object.userData.stop !== undefined || hit?.object.userData.floor ? "pointer" : "grab";
     this.marker.visible = Boolean(hit?.object.userData.floor);
     if (hit) this.marker.position.set(hit.point.x, 0.01, hit.point.z);
-    this.dirty = true;
+    this.redraw = true;
   }
 
   private click(e: PointerEvent) {
@@ -579,7 +614,8 @@ export class MuseumEngine {
 
   private tick = (now: number) => {
     this.raf = requestAnimationFrame(this.tick);
-    const dt = Math.min(0.05, (now - this.last) / 1000);
+    const before = this.last;
+    const dt = Math.min(0.05, (now - before) / 1000);
     this.last = now;
     const ease = 1 - Math.exp(-dt * 6);
     const down = (...c: string[]) => (c.some((k) => this.keys.has(k)) ? 1 : 0);
@@ -637,17 +673,63 @@ export class MuseumEngine {
       this.events.onRoom(room);
       this.loadAround(room);
     }
-    if (!this.dirty) return;
-    this.dirty = false;
+    if (!this.dirty) return this.rest(now - before);
+    this.dirty = this.redraw = false;
+    this.still = 0;
+    if (this.tracing) { this.tracing = false; this.events.onPhoto?.(0); }
     this.camera.position.set(this.pos.x, this.eye, this.pos.y);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
     const [w, h] = [this.host.clientWidth || 1, this.host.clientHeight || 1];
     this.camera.setViewOffset(w, h, this.insetNow.right / 2, this.insetNow.bottom / 2, w, h);
     if (this.mats.mirror.on.value) this.renderMirror(w, h);
-    this.renderer.render(this.scene, this.camera);
+    this.draw(0);
     this.adapt(dt);
     this.events.onMove(this.pos.x, this.pos.y, this.yaw);
   };
+
+  /** Image affichée : la vue temps réel, recouverte peu à peu par le rendu photo, puis le repère au sol. */
+  private draw(photo: number) {
+    if (photo < 1) this.renderer.render(this.scene, this.camera);
+    if (photo > 0) this.photo!.show(photo);
+    this.renderer.autoClear = false;
+    if (this.marker.visible) this.renderer.render(this.overlay, this.camera);
+    this.renderer.autoClear = true;
+  }
+
+  /** Le regard est posé : on calcule la même vue par lancer de chemins. */
+  private rest(ms: number) {
+    this.still += ms;
+    const p = this.photo;
+    const loading = this.arts.some((a) => Math.abs(a.room - this.room) <= 2 && a.state === "loading");
+    if (p && this.photoOn && !this.tracing && !loading && this.still > 250) {
+      p.start(this.camera, this.arts[this.focused]?.material ?? null);
+      this.tracing = true;
+      this.struggling = { time: 0, pace: 40 };
+    } else if (p && this.tracing && p.samples < SAMPLES) {
+      if (p.step(ms)) {
+        // L'image évolue de moins en moins : inutile de la débruiter à chaque passe.
+        if (p.samples < 48 || p.samples % 8 === 0) this.redraw = true;
+        this.events.onPhoto?.(p.samples / SAMPLES);
+      }
+      // Carte graphique trop lente : on revient au rendu temps réel seul, sauf « ?hd ».
+      const s = this.struggling;
+      s.time += Math.min(ms, 3000);
+      s.pace += (ms - s.pace) * 0.1;
+      const late = (s.time > 3000 && s.pace > 110) || (s.time > 10_000 && p.samples < 8);
+      if (late && !document.hidden && !new URLSearchParams(location.search).has("hd")) {
+        p.dispose();
+        this.photo = null;
+        this.tracing = false;
+        this.dirty = true;
+        this.events.onPhoto?.(null);
+        return;
+      }
+    }
+    if (!this.redraw) return;
+    this.redraw = false;
+    const k = this.tracing && p ? clamp((p.samples - 2) / 10, 0, 1) : 0;
+    this.draw(k * k * (3 - 2 * k));
+  }
 
   /** Image de la salle vue depuis dessous le sol, relue par le matériau du sol selon son poli. */
   private renderMirror(w: number, h: number) {
@@ -661,14 +743,11 @@ export class MuseumEngine {
     m.setViewOffset(w, h, this.insetNow.right / 2, -this.insetNow.bottom / 2, w, h);
     m.updateMatrixWorld();
     this.mats.mirror.matrix.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
-    const marker = this.marker.visible;
-    this.marker.visible = false;
     for (const f of this.floors) f.visible = false;
     this.renderer.setRenderTarget(this.mirrorTarget);
     this.renderer.render(this.scene, m);
     this.renderer.setRenderTarget(null);
     for (const f of this.floors) f.visible = true;
-    this.marker.visible = marker;
   }
 
   /** Sur une machine modeste : on réduit d'abord la définition, puis on simplifie les reflets. « ?hd » dans l'adresse l'empêche. */
@@ -691,6 +770,7 @@ export class MuseumEngine {
     cancelAnimationFrame(this.raf);
     this.abort.abort();
     this.observer.disconnect();
+    this.photo?.dispose();
     this.arts.forEach((a) => a.material.map?.dispose());
     this.trash.forEach((x) => x.dispose());
     this.mirrorTarget.dispose();
