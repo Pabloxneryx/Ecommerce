@@ -52,7 +52,7 @@ const luminance = (hex: string) => new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 
 /** Texte mural en lettrage direct : fond transparent, encre claire ou sombre selon le mur. */
 export function panelTexture(room: Room, font: string) {
   const [c, ctx] = canvas(1024, 1024);
-  ctx.fillStyle = (room.lighting === "soir" && luminance(wallTone(room)) < 0.8) || luminance(wallTone(room)) < 0.6 ? "#f7f5ef" : "#17191c";
+  ctx.fillStyle = (room.lighting === "soir" && luminance(wallTone(room, room.panelWall)) < 0.8) || luminance(wallTone(room, room.panelWall)) < 0.6 ? "#f7f5ef" : "#17191c";
   ctx.textBaseline = "top";
   let size = 118;
   let title: string[] = [];

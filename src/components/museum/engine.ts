@@ -1,11 +1,10 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { DOOR_WIDTH, PANEL, clamp, doorsOf, frameWidth, tour, type Stop } from "@/lib/museum/layout";
-import { environments } from "@/lib/museum/environments";
-import { frameColors, imageUrl, type Exhibition, type FrameId, type Room, type WallId } from "@/lib/museum/types";
-import { buildRoom, frameGeometry, lightScene, planRoom, wallAxes } from "./architecture";
+import { DOOR_WIDTH, PANEL, clamp, doorsOf, frameWidth, tour, wallLength, type Stop } from "@/lib/museum/layout";
+import { WALLS, frameColors, imageUrl, type Exhibition, type FrameId, type Room, type WallId } from "@/lib/museum/types";
+import { buildRoom, frameGeometry, lightScene, onWall, planRoom, wallAxes, wallFinish } from "./architecture";
 import { solveLighting, type LightScene, type Lighting } from "./lighting";
-import { Materials, type SurfaceName } from "./materials";
+import { Materials, floors, type SurfaceName } from "./materials";
 import { detour, pushOut, type Solid } from "./obstacles";
 import { GAP, spans, type RoomSpan } from "./plan-geometry";
 import { labelTexture, panelTexture, shadowTexture } from "./textures";
@@ -23,12 +22,20 @@ function wallFrame(s: RoomSpan, wall: WallId) {
 type Prop = "canape" | "plante" | "suspension";
 const propsOf: Record<Room["environment"], Prop[]> = { galerie: [], verriere: ["plante"], salon: ["canape"], atelier: ["plante", "suspension"], beton: [] };
 
+const GILT: [number, number][] = [[-0.06, 0.018], [0, 0.026], [0.06, 0.03], [0.12, 0.024], [0.2, 0.024], [0.34, 0.03], [0.5, 0.042], [0.62, 0.06], [0.7, 0.066], [0.8, 0.066], [0.86, 0.058], [0.9, 0.058], [0.96, 0.05], [1, 0.04], [1, 0]];
+const WOOD: [number, number][] = [[-0.08, 0.02], [0, 0.036], [0.1, 0.04], [0.85, 0.05], [0.96, 0.048], [1, 0.042], [1, 0]];
 /** Profils de cadre : [largeur relative, relief en mètres]. */
 const profiles: Record<Exclude<FrameId, "aucun">, [number, number][]> = {
   noir: [[-0.08, 0.02], [0, 0.042], [0.06, 0.046], [0.94, 0.046], [1, 0.042], [1, 0]],
   blanc: [[-0.08, 0.02], [0, 0.042], [0.06, 0.046], [0.94, 0.046], [1, 0.042], [1, 0]],
-  bois: [[-0.08, 0.02], [0, 0.036], [0.1, 0.04], [0.85, 0.05], [0.96, 0.048], [1, 0.042], [1, 0]],
-  or: [[-0.06, 0.018], [0, 0.026], [0.06, 0.03], [0.12, 0.024], [0.2, 0.024], [0.34, 0.03], [0.5, 0.042], [0.62, 0.06], [0.7, 0.066], [0.8, 0.066], [0.86, 0.058], [0.9, 0.058], [0.96, 0.05], [1, 0.04], [1, 0]],
+  bois: WOOD,
+  noyer: WOOD,
+  or: GILT,
+  argent: GILT,
+  baroque: [[-0.04, 0.02], [0, 0.026], [0.03, 0.034], [0.06, 0.034], [0.09, 0.026], [0.16, 0.026], [0.2, 0.034], [0.24, 0.034], [0.28, 0.03], [0.4, 0.036], [0.52, 0.054], [0.6, 0.078], [0.66, 0.088], [0.74, 0.092], [0.8, 0.086], [0.83, 0.074], [0.87, 0.074], [0.9, 0.08], [0.94, 0.076], [0.98, 0.06], [1, 0.05], [1, 0]],
+  // La toile flotte dans une caisse : un joint creux la sépare du bord.
+  caisse: [[-0.05, 0.003], [0.55, 0.003], [0.55, 0.046], [1, 0.046], [1, 0]],
+  passe: [[0.8, 0.018], [0.8, 0.036], [0.84, 0.04], [0.97, 0.04], [1, 0.036], [1, 0]],
 };
 
 export type EngineEvents = {
@@ -86,12 +93,12 @@ export class MuseumEngine {
   private disposed = false;
   private reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  constructor(private host: HTMLElement, private expo: Exhibition, private events: EngineEvents, private font: string, start = 0) {
+  constructor(private host: HTMLElement, private expo: Exhibition, private events: EngineEvents, private font: string, start = 0, private keyboard = true) {
     this.stops = tour(expo);
     this.spans = spans(expo.rooms);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(this.pixelRatio);
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMapping = THREE.CustomToneMapping;
     this.renderer.domElement.className = "block h-full w-full touch-none outline-none";
     this.renderer.domElement.setAttribute("aria-hidden", "true");
     host.appendChild(this.renderer.domElement);
@@ -114,7 +121,7 @@ export class MuseumEngine {
   /** Charge les matériaux, calcule la lumière et construit les salles. */
   async open() {
     const { rooms, works } = this.expo;
-    const names = rooms.flatMap((r): SurfaceName[] => [r.floor, environments[r.environment].wall, "platre", "chene", ...(r.environment === "salon" || r.environment === "beton" ? [] : ["cuir" as const])]);
+    const names = rooms.flatMap((r): SurfaceName[] => [floors[r.floor].surface, ...WALLS.map((w) => wallFinish(r, w).surface), "platre", "chene", ...(r.environment === "salon" || r.environment === "beton" ? [] : ["cuir" as const])]);
     let done = 0;
     const steps = rooms.length + 1;
     this.events.onProgress(0.05, 1);
@@ -178,7 +185,7 @@ export class MuseumEngine {
     this.pickables.push(built.floor, ...built.walls);
     this.scene.add(group);
 
-    this.stops.forEach((stop, i) => { if (stop.room === index) group.add(this.buildWork(stop, room, i, reflective)); });
+    this.stops.forEach((stop, i) => { if (stop.room === index) group.add(this.buildWork(stop, room, i, reflective, built.maps[stop.placement.wall])); });
     const reach = 0.28;
     for (const b of [...plan.benches, ...(plan.plant ? [{ ...plan.plant, w: 0.4, d: 0.4 }] : [])]) {
       const z = b.z + group.position.z;
@@ -238,7 +245,7 @@ export class MuseumEngine {
     for (const z of plan.beams) for (const k of [-1, 1]) put("suspension", (o, size) => o.position.set(k * room.width * 0.36, room.height - 0.32 - size.max.y, z));
   }
 
-  private buildWork(stop: Stop, room: Room, index: number, reflective: THREE.MeshStandardMaterial[]) {
+  private buildWork(stop: Stop, room: Room, index: number, reflective: THREE.MeshStandardMaterial[], light: THREE.Texture) {
     const { placement: p, work } = stop;
     const [w, h] = [work.widthCm / 100, work.heightCm / 100];
     const night = room.lighting === "soir";
@@ -262,16 +269,27 @@ export class MuseumEngine {
     const face = pick(new THREE.Mesh(this.track(new THREE.PlaneGeometry(w, h)), material));
     this.arts[index] = { material, image: work.image, aspect: w / h, room: stop.room, state: "idle" };
 
-    if (p.frame === "aucun") {
+    const plain = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.38, ...extra });
+    // Les cadres reçoivent la lumière du mur à l'endroit où ils sont accrochés.
+    const normal = new THREE.Vector3(f.nx, 0, f.nz);
+    const len = wallLength(room, p.wall);
+    const own = (m: THREE.MeshStandardMaterial) => { this.track(m); reflective.push(m); return this.mats.lit(m, light, { wall: normal }); };
+    const hung = (geo: THREE.BufferGeometry) => this.track(onWall(geo, p.x, p.y, len, room.height));
+    if (p.frame === "aucun" || p.frame === "caisse") {
+      // Toile montée sur châssis, tranche visible.
       face.position.z = 0.0305;
-      const canvas = this.track(this.mats.standard("platre", frameColors.aucun));
-      reflective.push(canvas);
-      pick(new THREE.Mesh(this.track(new THREE.BoxGeometry(w, h, 0.03)), canvas)).position.z = 0.015;
-    } else {
-      face.position.z = 0.021;
-      const m = this.track(p.frame === "bois" ? this.mats.standard("chene") : new THREE.MeshStandardMaterial(p.frame === "or" ? { color: 0xd1a654, metalness: 1, roughness: 0.36 } : { color: frameColors[p.frame], roughness: 0.38 }));
-      reflective.push(m);
-      pick(new THREE.Mesh(this.track(frameGeometry(w, h, profiles[p.frame].map(([o, z]) => [o * t, z]))), m));
+      pick(new THREE.Mesh(hung(new THREE.BoxGeometry(w, h, 0.03)), own(this.mats.standard("platre", frameColors.aucun)))).position.z = 0.015;
+    } else face.position.z = p.frame === "passe" ? 0.017 : 0.021;
+    if (p.frame === "passe") {
+      pick(new THREE.Mesh(hung(frameGeometry(w, h, [[-0.004, 0.0172], [0.002, 0.02], [0.82 * t, 0.02]])), own(plain(0xf4f1e8, { roughness: 0.95 }))));
+    }
+    if (p.frame !== "aucun") {
+      const finish = {
+        noir: () => plain(frameColors.noir), blanc: () => plain(frameColors.blanc), caisse: () => plain(frameColors.caisse), passe: () => plain(frameColors.passe),
+        bois: () => this.mats.standard("chene"), noyer: () => this.mats.standard("chene", 0x8a6350),
+        or: () => plain(0xd9b266, { metalness: 0.55, roughness: 0.34 }), baroque: () => plain(0xcb9c4b, { metalness: 0.55, roughness: 0.38 }), argent: () => plain(0xcfccc6, { metalness: 0.5, roughness: 0.38 }),
+      }[p.frame];
+      pick(new THREE.Mesh(hung(frameGeometry(w, h, profiles[p.frame].map(([o, z]) => [o * t, z]))), own(finish())));
     }
 
     const label = pick(new THREE.Mesh(this.track(new THREE.PlaneGeometry(0.2, 0.1125)), this.basic({ map: this.track(labelTexture(work, this.font)), color: night ? 0xd8d4cc : 0xf2f1ee, toneMapped: false })));
@@ -416,6 +434,26 @@ export class MuseumEngine {
   /** Redemande une image, par exemple quand le plan vient de s'ouvrir. */
   refresh() { this.dirty = true; }
 
+  /** Position du regard, pour retrouver le même point de vue dans une salle reconstruite. */
+  get view() { return { x: this.pos.x, z: this.pos.y, yaw: this.yaw, pitch: this.pitch }; }
+  set view(v: { x: number; z: number; yaw: number; pitch: number }) {
+    const s = this.spans[0];
+    this.pos.set(clamp(v.x, -s.w / 2 + BODY, s.w / 2 - BODY), clamp(v.z, s.zN + BODY, s.zS - BODY));
+    [this.yaw, this.pitch] = [v.yaw, v.pitch];
+    this.dirty = true;
+  }
+
+  /** Se place face à un mur, avec assez de recul pour le voir largement. */
+  face(wall: WallId, instant = false) {
+    const s = this.spans[0];
+    const f = wallFrame(s, wall);
+    const [cz, away] = [(s.zN + s.zS) / 2, wall === "N" || wall === "S" ? (s.zS - s.zN) / 2 : s.w / 2];
+    const back = Math.max(0, away - 1.2);
+    const [x, z, yaw] = [f.nx * back, cz + f.nz * back, Math.atan2(f.nx, f.nz)];
+    if (instant) this.view = { x, z, yaw, pitch: 0 };
+    else this.walk(x, z, { yaw, pitch: 0 });
+  }
+
   goToRoom(index: number) {
     const s = this.spans[index];
     if (!s) return;
@@ -472,6 +510,7 @@ export class MuseumEngine {
     el.addEventListener("pointercancel", () => { drag = null; }, opt);
     el.addEventListener("pointerleave", () => { this.marker.visible = false; this.dirty = true; }, opt);
 
+    if (!this.keyboard) return;
     window.addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement;
@@ -657,6 +696,7 @@ export class MuseumEngine {
     this.mirrorTarget.dispose();
     this.mats.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 }

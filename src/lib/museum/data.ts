@@ -37,7 +37,8 @@ const loadExhibitions = cache(async (): Promise<Exhibition[]> => {
     select e.id, e.slug, e.kind, e.artist_id, e.title, e.subtitle, e.intro, e.published,
       coalesce((select json_agg(json_build_object(
           'id', r.id, 'name', r.name, 'text', r.text, 'width', r.width, 'depth', r.depth, 'height', r.height,
-          'environment', coalesce(to_jsonb(r)->>'environment', 'verriere'), 'wallColor', r.wall_color, 'floor', r.floor, 'lighting', r.lighting, 'panelWall', r.panel_wall, 'panelX', r.panel_x,
+          'environment', coalesce(to_jsonb(r)->>'environment', 'verriere'), 'wallColor', r.wall_color, 'wallColors', coalesce(to_jsonb(r)->'wall_colors', '{}'::jsonb),
+          'frame', coalesce(to_jsonb(r)->>'frame', (select p.frame from museum_placements p where p.room_id = r.id order by p.wall, p.x limit 1), 'noir'), 'floor', r.floor, 'lighting', r.lighting, 'panelWall', r.panel_wall, 'panelX', r.panel_x,
           'placements', coalesce((select json_agg(json_build_object('workId', p.work_id, 'wall', p.wall, 'x', p.x, 'y', p.y, 'frame', p.frame) order by p.wall, p.x)
             from museum_placements p where p.room_id = r.id), '[]'::json)
         ) order by r.position, r.id) from museum_rooms r where r.exhibition_id = e.id), '[]'::json) as rooms,

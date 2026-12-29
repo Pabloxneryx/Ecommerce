@@ -1,5 +1,5 @@
 // Environnements : architecture, matériaux et ambiance d'une salle.
-import type { FloorId, LightingId, Room } from "./types";
+import { WALLS, floorNames, frameNames, lightingNames, type FloorId, type LightingId, type Room, type WallId } from "./types";
 
 export type EnvironmentId = "galerie" | "verriere" | "salon" | "atelier" | "beton";
 
@@ -24,9 +24,43 @@ export const environments: Record<EnvironmentId, Environment> = {
 export const environmentIds = Object.keys(environments) as EnvironmentId[];
 export const isEnvironment = (v: unknown): v is EnvironmentId => typeof v === "string" && Object.hasOwn(environments, v);
 
-export const wallTone = (room: Pick<Room, "environment" | "wallColor">) => environments[room.environment].tone ?? room.wallColor;
+/** Couleur visible d'un mur : la sienne, sinon la matière du décor, sinon la couleur de la salle. */
+export const wallTone = (room: Pick<Room, "environment" | "wallColor" | "wallColors">, wall?: WallId | null) =>
+  (wall && room.wallColors[wall]) || environments[room.environment].tone || room.wallColor;
 
-export function applyEnvironment(room: Room, id: EnvironmentId): Room {
-  const { floor, wallColor, lighting, minHeight } = environments[id].preset;
-  return { ...room, environment: id, floor, wallColor, lighting, height: Math.max(room.height, minHeight) };
+/** Tout ce qui se choisit d'un bloc : à la création d'une visite, pour une salle ou pour toute l'exposition. */
+export type Decor = Pick<Room, "environment" | "floor" | "wallColor" | "wallColors" | "lighting" | "frame">;
+
+export const decorOf = ({ environment, floor, wallColor, wallColors, lighting, frame }: Decor): Decor => ({ environment, floor, wallColor, wallColors, lighting, frame });
+
+/** Réglages conseillés d'un environnement. Le cadre choisi ne change pas. */
+export function presetOf(id: EnvironmentId): Omit<Decor, "frame"> {
+  const { floor, wallColor, lighting } = environments[id].preset;
+  return { environment: id, floor, wallColor, wallColors: {}, lighting };
+}
+
+/** Applique un décor, même partiel. L'accrochage ne bouge pas ; un nouveau cadre s'applique à toutes les œuvres. */
+export function applyDecor(room: Room, decor: Partial<Decor>): Room {
+  const next = { ...room, ...decor };
+  if (decor.environment) next.height = Math.max(room.height, environments[decor.environment].preset.minHeight);
+  if (decor.frame) next.placements = room.placements.map((p) => ({ ...p, frame: decor.frame! }));
+  return next;
+}
+
+const COLOR = /^#[0-9a-f]{6}$/i;
+/** Ne garde que les réglages valides d'un décor reçu du navigateur. */
+export function cleanDecor(input: unknown): Partial<Decor> {
+  const d = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const out: Partial<Decor> = {};
+  const known = <K extends string>(names: Record<K, string>, v: unknown): v is K => typeof v === "string" && Object.hasOwn(names, v);
+  if (isEnvironment(d.environment)) out.environment = d.environment;
+  if (known(floorNames, d.floor)) out.floor = d.floor;
+  if (known(lightingNames, d.lighting)) out.lighting = d.lighting;
+  if (known(frameNames, d.frame)) out.frame = d.frame;
+  if (typeof d.wallColor === "string" && COLOR.test(d.wallColor)) out.wallColor = d.wallColor;
+  if (d.wallColors && typeof d.wallColors === "object") {
+    const colors = d.wallColors as Record<string, unknown>;
+    out.wallColors = Object.fromEntries(WALLS.filter((w) => typeof colors[w] === "string" && COLOR.test(colors[w])).map((w) => [w, colors[w] as string]));
+  }
+  return out;
 }

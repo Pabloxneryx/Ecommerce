@@ -76,4 +76,6 @@ export const museumSchema = [
 // Ajouts apportés aux musées déjà créés. Sans effet s'ils sont déjà en place.
 export const museumUpgrades = [
   `alter table museum_rooms add column if not exists environment text not null default 'verriere'`,
+  `alter table museum_rooms add column if not exists wall_colors jsonb not null default '{}'`,
+  `alter table museum_rooms add column if not exists frame text`,
 ];

@@ -1,6 +1,7 @@
 import { DOOR_HEIGHT, DOOR_WIDTH, PANEL, doorSpan, doorsOf, frameWidth, wallLength } from "@/lib/museum/layout";
+import { FrameShape } from "./FrameShape";
 import { wallTone } from "@/lib/museum/environments";
-import { WALLS, floorTones, frameColors, imageUrl, type Exhibition, type WallId } from "@/lib/museum/types";
+import { WALLS, floorTones, imageUrl, type Exhibition, type WallId } from "@/lib/museum/types";
 
 /** Le mur le plus représentatif d'une exposition : celui qui porte la plus grande longueur d'œuvres. */
 export function bestWall(expo: Exhibition): { room: number; wall: WallId } | null {
@@ -36,7 +37,7 @@ export function WallElevation({ expo, room: index, wall, className }: { expo: Ex
         <radialGradient id={`h-${id}`}><stop offset="0" stopColor="#fff" stopOpacity=".34" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
         <linearGradient id={`v-${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0a0a10" stopOpacity=".22" /><stop offset=".5" stopColor="#0a0a10" stopOpacity="0" /><stop offset="1" stopColor="#0a0a10" stopOpacity=".16" /></linearGradient>
       </defs>
-      <rect x={-len} width={len * 3} y={-H} height={H * 2} fill={wallTone(room)} />
+      <rect x={-len} width={len * 3} y={-H} height={H * 2} fill={wallTone(room, wall)} />
       {hung.map((p) => { const w = expo.works[p.workId]; return <ellipse key={p.workId} cx={p.x} cy={H - p.y - 0.1} rx={Math.max(0.8, w.widthCm / 90)} ry={Math.max(0.9, w.heightCm / 85)} fill={`url(#h-${id})`} />; })}
       <rect x={-len} width={len * 3} y={0} height={H} fill={`url(#v-${id})`} />
       {door && <rect x={door[0]} y={H - DOOR_HEIGHT} width={DOOR_WIDTH} height={DOOR_HEIGHT} fill="#0a0a10" opacity=".55" />}
@@ -49,7 +50,7 @@ export function WallElevation({ expo, room: index, wall, className }: { expo: Ex
         return (
           <g key={p.workId}>
             <rect x={x - f + 0.03} y={y - f + 0.06} width={ww + 2 * f} height={wh + 2 * f} fill="#000" opacity=".16" />
-            <rect x={x - f} y={y - f} width={ww + 2 * f} height={wh + 2 * f} fill={frameColors[p.frame]} />
+            <FrameShape x={x} y={y} w={ww} h={wh} f={f} frame={p.frame} />
             <image href={imageUrl(w.image, "small")} x={x} y={y} width={ww} height={wh} preserveAspectRatio="xMidYMid slice" />
           </g>
         );

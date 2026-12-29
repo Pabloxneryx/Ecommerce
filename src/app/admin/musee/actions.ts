@@ -9,8 +9,8 @@ import { museumSchema, museumUpgrades } from "@/lib/museum/schema.mjs";
 import { demoArtists, demoExhibitions, demoSettings, demoWorks } from "@/lib/museum/demo";
 import { getExhibitionById, listWorks, museumReady, UUID } from "@/lib/museum/data";
 import { clamp, compose, newRoom } from "@/lib/museum/layout";
-import { applyEnvironment, isEnvironment, type EnvironmentId } from "@/lib/museum/environments";
-import { floorNames, frameNames, lightingNames, limits, WALLS, type Room, type Work } from "@/lib/museum/types";
+import { applyDecor, cleanDecor, decorOf, type Decor } from "@/lib/museum/environments";
+import { frameNames, limits, WALLS, type Room, type Work } from "@/lib/museum/types";
 
 export type FormState = { error?: string; saved?: number };
 type Db = ReturnType<typeof sql>;
@@ -46,8 +46,8 @@ async function uniqueSlug(db: Db, table: "museum_artists" | "museum_exhibitions"
 }
 
 const insertRoom = (db: Db, expoId: string, room: Room, position: number) => db`
-  insert into museum_rooms (id, exhibition_id, position, name, text, width, depth, height, environment, wall_color, floor, lighting, panel_wall, panel_x)
-  values (${room.id}, ${expoId}, ${position}, ${room.name}, ${room.text}, ${room.width}, ${room.depth}, ${room.height}, ${room.environment}, ${room.wallColor}, ${room.floor}, ${room.lighting}, ${room.panelWall}, ${room.panelX})`;
+  insert into museum_rooms (id, exhibition_id, position, name, text, width, depth, height, environment, wall_color, wall_colors, floor, lighting, frame, panel_wall, panel_x)
+  values (${room.id}, ${expoId}, ${position}, ${room.name}, ${room.text}, ${room.width}, ${room.depth}, ${room.height}, ${room.environment}, ${room.wallColor}, ${JSON.stringify(room.wallColors)}::jsonb, ${room.floor}, ${room.lighting}, ${room.frame}, ${room.panelWall}, ${room.panelX})`;
 
 const insertPlacements = (db: Db, room: Room) => db`
   insert into museum_placements (room_id, work_id, wall, x, y, frame)
@@ -184,7 +184,9 @@ export async function saveExhibition(_: FormState, form: FormData): Promise<Form
     return { saved: Date.now() };
   }
   const newId = randomUUID();
-  const rooms = kind === "artiste" ? compose((await listWorks()).filter((w) => w.artistId === artist).sort((a, b) => a.year.localeCompare(b.year, "fr")), randomUUID) : [newRoom(randomUUID(), "Salle 1")];
+  let decor: Partial<Decor> = {};
+  try { decor = cleanDecor(JSON.parse(String(form.get("decor") ?? "{}"))); } catch { /* décor illisible : réglages par défaut */ }
+  const rooms = kind === "artiste" ? compose((await listWorks()).filter((w) => w.artistId === artist).sort((a, b) => a.year.localeCompare(b.year, "fr")), randomUUID, decor) : [applyDecor(newRoom(randomUUID(), "Salle 1"), decor)];
   const slug = await uniqueSlug(db, "museum_exhibitions", title, null);
   await db.transaction([
     db`insert into museum_exhibitions (id, slug, kind, artist_id, title, subtitle, intro, position) values (${newId}, ${slug}, ${kind}, ${artist}, ${title}, ${subtitle}, ${intro}, (select coalesce(max(position), -1) + 1 from museum_exhibitions))`,
@@ -229,8 +231,10 @@ export async function moveExhibition(form: FormData) {
 export async function composeExhibition(expoId: string, workIds: string[]) {
   const db = await guard();
   if (!UUID.test(expoId)) return;
+  // Les nouvelles salles reprennent le décor déjà choisi.
+  const first = (await getExhibitionById(expoId))?.rooms[0];
   const works = new Map((await listWorks()).map((w) => [w.id, w]));
-  const rooms = compose([...new Set(workIds)].map((id) => works.get(id)).filter((w): w is Work => Boolean(w)), randomUUID);
+  const rooms = compose([...new Set(workIds)].map((id) => works.get(id)).filter((w): w is Work => Boolean(w)), randomUUID, first && decorOf(first));
   await db.transaction([
     db`delete from museum_rooms where exhibition_id = ${expoId}`,
     ...rooms.flatMap((r, i) => [insertRoom(db, expoId, r, i), insertPlacements(db, r)]),
@@ -245,7 +249,7 @@ export async function addRoom(form: FormData) {
   const expo = await getExhibitionById(String(form.get("id")));
   if (!expo) return;
   const last = expo.rooms.at(-1);
-  const room = { ...newRoom(randomUUID(), `Salle ${expo.rooms.length + 1}`), ...(last && { environment: last.environment, wallColor: last.wallColor, floor: last.floor, lighting: last.lighting, height: last.height }) };
+  const room = { ...newRoom(randomUUID(), `Salle ${expo.rooms.length + 1}`), ...(last && { ...decorOf(last), height: last.height }) };
   await insertRoom(db, expo.id, room, expo.rooms.length);
   refresh();
   redirect(`/admin/musee/expositions/${expo.id}/salles/${room.id}`);
@@ -268,14 +272,18 @@ export async function deleteRoom(form: FormData) {
   redirect(`/admin/musee/expositions/${id}`);
 }
 
-/** Installe un environnement dans toutes les salles. L'accrochage n'est pas modifié. */
-export async function setEnvironment(expoId: string, id: EnvironmentId): Promise<FormState> {
+/** Applique les réglages choisis à toutes les salles. L'accrochage n'est pas modifié. */
+export async function setDecor(expoId: string, input: Partial<Decor>): Promise<FormState> {
   const db = await guard();
-  const expo = UUID.test(expoId) && isEnvironment(id) ? await getExhibitionById(expoId) : undefined;
+  const decor = cleanDecor(input);
+  const expo = UUID.test(expoId) ? await getExhibitionById(expoId) : undefined;
   if (!expo) return { error: "Exposition introuvable." };
   if (!expo.rooms.length) return { error: "Ajoutez d'abord une salle." };
-  await db.transaction(expo.rooms.map((r) => applyEnvironment(r, id)).map((r) => db`
-    update museum_rooms set environment = ${r.environment}, wall_color = ${r.wallColor}, floor = ${r.floor}, lighting = ${r.lighting}, height = ${r.height} where id = ${r.id}`));
+  await db.transaction([
+    ...expo.rooms.map((r) => applyDecor(r, decor)).map((r) => db`
+      update museum_rooms set environment = ${r.environment}, wall_color = ${r.wallColor}, wall_colors = ${JSON.stringify(r.wallColors)}::jsonb, floor = ${r.floor}, lighting = ${r.lighting}, frame = ${r.frame}, height = ${r.height} where id = ${r.id}`),
+    ...(decor.frame ? [db`update museum_placements set frame = ${decor.frame} where room_id in (select id from museum_rooms where exhibition_id = ${expoId})`] : []),
+  ]);
   refresh();
   return { saved: Date.now() };
 }
@@ -285,16 +293,14 @@ export async function saveRoom(expoId: string, input: Room): Promise<FormState> 
   if (!UUID.test(expoId) || !UUID.test(input?.id ?? "")) return { error: "Salle introuvable." };
   const num = (v: unknown, [lo, hi]: readonly [number, number], or: number) => (Number.isFinite(v) ? clamp(v as number, lo, hi) : or);
   const room: Room = {
+    ...decorOf(newRoom(input.id, "")),
+    ...cleanDecor(input),
     id: input.id,
     name: String(input.name ?? "").trim().slice(0, 120) || "Salle",
     text: String(input.text ?? "").trim().slice(0, 700),
-    environment: isEnvironment(input.environment) ? input.environment : "verriere",
     width: num(input.width, limits.width, 9),
     depth: num(input.depth, limits.depth, 10),
     height: num(input.height, limits.height, 4.2),
-    wallColor: /^#[0-9a-f]{6}$/i.test(input.wallColor) ? input.wallColor : "#e9e8e3",
-    floor: input.floor in floorNames ? input.floor : "parquet",
-    lighting: input.lighting in lightingNames ? input.lighting : "jour",
     panelWall: input.panelWall && WALLS.includes(input.panelWall) ? input.panelWall : null,
     panelX: num(input.panelX, [0, 30], 1.5),
     placements: (Array.isArray(input.placements) ? input.placements : [])
@@ -305,7 +311,7 @@ export async function saveRoom(expoId: string, input: Room): Promise<FormState> 
   const owned = await db`select 1 from museum_rooms where id = ${room.id} and exhibition_id = ${expoId}`;
   if (!owned.length) return { error: "Cette salle a été supprimée." };
   await db.transaction([
-    db`update museum_rooms set name = ${room.name}, text = ${room.text}, width = ${room.width}, depth = ${room.depth}, height = ${room.height}, environment = ${room.environment}, wall_color = ${room.wallColor}, floor = ${room.floor}, lighting = ${room.lighting}, panel_wall = ${room.panelWall}, panel_x = ${room.panelX} where id = ${room.id}`,
+    db`update museum_rooms set name = ${room.name}, text = ${room.text}, width = ${room.width}, depth = ${room.depth}, height = ${room.height}, environment = ${room.environment}, wall_color = ${room.wallColor}, wall_colors = ${JSON.stringify(room.wallColors)}::jsonb, floor = ${room.floor}, lighting = ${room.lighting}, frame = ${room.frame}, panel_wall = ${room.panelWall}, panel_x = ${room.panelX} where id = ${room.id}`,
     db`delete from museum_placements where room_id = ${room.id}`,
     insertPlacements(db, room),
   ]);

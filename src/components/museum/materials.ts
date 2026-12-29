@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { FloorId } from "@/lib/museum/types";
 import type { LightMap } from "./lighting";
 
-export type SurfaceName = "platre" | "beton-mur" | "brique" | FloorId | "chene" | "cuir";
+export type SurfaceName = "platre" | "beton-mur" | "brique" | "parquet" | "chevrons" | "beton" | "marbre" | "terrazzo" | "chene" | "cuir";
 type Spec = { size: number; albedo: [number, number, number]; rough: number; normal: number };
 
 /** size : taille réelle du motif en mètres. albedo : couleur moyenne linéaire, pour les rebonds de lumière. */
@@ -18,6 +18,32 @@ export const surfaces: Record<SurfaceName, Spec> = {
   terrazzo: { size: 2, albedo: [0.51, 0.49, 0.46], rough: 0.7, normal: 0.15 },
   chene: { size: 1.2, albedo: [0.37, 0.21, 0.1], rough: 1, normal: 0.6 },
   cuir: { size: 0.4, albedo: [0.066, 0.026, 0.012], rough: 0.85, normal: 1 },
+};
+
+// Rendu des couleurs : fidèle jusqu'aux tons clairs, seules les hautes lumières sont adoucies.
+// Les courbes livrées avec three.js assombrissent et saturent les peintures foncées.
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace("vec3 CustomToneMapping( vec3 color ) { return color; }", `
+vec3 CustomToneMapping( vec3 color ) {
+  const float start = 0.76;
+  color *= toneMappingExposure;
+  float peak = max( color.r, max( color.g, color.b ) );
+  if ( peak < start ) return color;
+  float d = 1.0 - start;
+  float next = 1.0 - d * d / ( peak + d - start );
+  color *= next / peak;
+  return mix( color, vec3( next ), 1.0 - 1.0 / ( 0.15 * ( peak - next ) + 1.0 ) );
+}`);
+
+/** Un sol : une matière et, au besoin, une teinte (lasure, béton coloré dans la masse). */
+export const floors: Record<FloorId, { surface: SurfaceName; tint: string }> = {
+  parquet: { surface: "parquet", tint: "#ffffff" },
+  "parquet-fonce": { surface: "parquet", tint: "#806f66" },
+  chevrons: { surface: "chevrons", tint: "#ffffff" },
+  "chevrons-fonces": { surface: "chevrons", tint: "#8c7c74" },
+  beton: { surface: "beton", tint: "#ffffff" },
+  "beton-noir": { surface: "beton", tint: "#74777b" },
+  marbre: { surface: "marbre", tint: "#ffffff" },
+  terrazzo: { surface: "terrazzo", tint: "#ffffff" },
 };
 
 export type Mirror = { map: { value: THREE.Texture | null }; matrix: { value: THREE.Matrix4 }; on: { value: number } };

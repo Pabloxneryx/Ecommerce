@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { WallElevation, bestWall } from "@/components/museum/WallElevation";
 import { Composer } from "@/components/museum/admin/Composer";
-import { EnvironmentForm } from "@/components/museum/admin/EnvironmentForm";
+import { DecorForm } from "@/components/museum/admin/DecorForm";
 import { ExhibitionForm } from "@/components/museum/admin/ExhibitionForm";
 import { DeleteForm, Submit } from "@/components/museum/admin/forms";
 import { getExhibitionById, listArtists, listWorks } from "@/lib/museum/data";
@@ -65,9 +65,9 @@ export default async function ExhibitionAdminPage({ params }: PageProps<"/admin/
 
       {expo.rooms.length > 0 && (
         <section className="mt-16 border-t border-line-m pt-8">
-          <h2 className="text-2xl">Environnement</h2>
-          <p className="mb-5 mt-1.5 max-w-2xl text-sm leading-relaxed text-mute-m">Choisissez une ambiance pour toutes les salles. Pour en varier une seule, ouvrez-la et changez son environnement.</p>
-          <EnvironmentForm expoId={id} current={expo.rooms.every((r) => r.environment === expo.rooms[0].environment) ? expo.rooms[0].environment : null} />
+          <h2 className="text-2xl">Décor</h2>
+          <p className="mb-6 mt-1.5 max-w-2xl text-sm leading-relaxed text-mute-m">Réglez l&apos;ambiance de toutes les salles. L&apos;accrochage ne change pas. Pour en varier une seule, ouvrez-la.</p>
+          <DecorForm expoId={id} count={expo.rooms.length} works={expo.works} room={expo.rooms.find((r) => r.placements.length) ?? expo.rooms[0]} />
         </section>
       )}
 

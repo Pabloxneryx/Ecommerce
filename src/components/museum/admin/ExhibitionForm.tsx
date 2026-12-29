@@ -1,16 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { saveExhibition } from "@/app/admin/musee/actions";
-import type { Artist, Exhibition } from "@/lib/museum/types";
+import { applyDecor, decorOf, presetOf, type Decor } from "@/lib/museum/environments";
+import { compose } from "@/lib/museum/layout";
+import type { Artist, Exhibition, Work } from "@/lib/museum/types";
+import { DecorPicker } from "./DecorPicker";
 import { ActionForm, Field } from "./forms";
 
-export function ExhibitionForm({ expo, artists }: { expo?: Exhibition; artists: Artist[] }) {
+/** Décor de la future exposition, montré sur les œuvres de l'artiste choisi ou, à défaut, sur quelques œuvres du fonds. */
+function NewDecor({ works, artist }: { works: Work[]; artist: string }) {
+  const [decor, setDecor] = useState<Decor>({ ...presetOf("verriere"), frame: "noir" });
+  const sample = useMemo(() => {
+    const own = works.filter((w) => w.artistId === artist);
+    return (own.length ? own : works).slice(0, 6);
+  }, [works, artist]);
+  const byId = useMemo(() => Object.fromEntries(sample.map((w) => [w.id, w])), [sample]);
+  const base = useMemo(() => ({ ...compose(sample, () => "apercu")[0], name: "Votre exposition" }), [sample]);
+  const room = useMemo(() => applyDecor(base, decor), [base, decor]);
+  return (
+    <section className="mt-12 border-t border-line-m pt-8">
+      <h2 className="text-2xl">Décor</h2>
+      <p className="mb-6 mt-1.5 max-w-2xl text-sm leading-relaxed text-mute-m">Il sera repris dans toutes les salles. Tout reste modifiable ensuite, salle par salle.</p>
+      <input type="hidden" name="decor" value={JSON.stringify(decorOf(decor))} />
+      <DecorPicker decor={decor} room={room} works={byId} onChange={(p) => setDecor((d) => ({ ...d, ...p }))} />
+    </section>
+  );
+}
+
+export function ExhibitionForm({ expo, artists, works = [] }: { expo?: Exhibition; artists: Artist[]; works?: Work[] }) {
+  const [artist, setArtist] = useState(expo?.artistId ?? "");
   const [kind, setKind] = useState(expo?.kind ?? "artiste");
   return (
-    <ActionForm action={saveExhibition} submit={expo ? "Enregistrer les textes" : "Créer l'exposition"} className="max-w-xl">
+    <ActionForm action={saveExhibition} submit={expo ? "Enregistrer les textes" : "Créer l'exposition"}>
       {expo && <input type="hidden" name="id" value={expo.id} />}
-      <div className="space-y-5">
+      <div className="max-w-xl space-y-5">
         <fieldset>
           <legend className="mb-1.5 text-sm font-semibold">Type d&apos;exposition</legend>
           <div className="grid grid-cols-2 border border-line-m bg-white text-sm">
@@ -23,7 +47,7 @@ export function ExhibitionForm({ expo, artists }: { expo?: Exhibition; artists: 
         </fieldset>
         {kind === "artiste" && (
           <Field label="Artiste" hint={expo ? undefined : "Ses œuvres seront accrochées automatiquement. Vous pourrez tout modifier ensuite."}>
-            <select name="artistId" defaultValue={expo?.artistId ?? ""} className="m-input">
+            <select name="artistId" value={artist} onChange={(e) => setArtist(e.target.value)} className="m-input">
               <option value="">Choisir un artiste</option>
               {artists.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
@@ -33,6 +57,7 @@ export function ExhibitionForm({ expo, artists }: { expo?: Exhibition; artists: 
         <Field label="Sous-titre"><input name="subtitle" maxLength={200} defaultValue={expo?.subtitle} className="m-input" /></Field>
         <Field label="Présentation"><textarea name="intro" rows={6} maxLength={5000} defaultValue={expo?.intro} className="m-input" /></Field>
       </div>
+      {!expo && <NewDecor works={works} artist={kind === "artiste" ? artist : ""} />}
     </ActionForm>
   );
 }

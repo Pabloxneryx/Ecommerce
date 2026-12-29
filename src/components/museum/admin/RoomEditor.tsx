@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { saveRoom } from "@/app/admin/musee/actions";
-import { applyEnvironment, environments, wallTone } from "@/lib/museum/environments";
+import { applyDecor, decorOf, wallTone } from "@/lib/museum/environments";
 import { DOOR_HEIGHT, DOOR_WIDTH, EYE_LINE, PANEL, autoHang, clamp, conflicts, doorSpan, freeSpot, frameWidth, hangHeight, itemsOnWall, round, wallLength, workSize, type Doors } from "@/lib/museum/layout";
-import { WALLS, dimensions, floorNames, frameColors, frameNames, imageUrl, lightingNames, limits, wallColors, wallNames, type FloorId, type FrameId, type LightingId, type Placement, type Room, type WallId, type Work } from "@/lib/museum/types";
-import { EnvironmentPicker } from "./EnvironmentPicker";
+import { WALLS, dimensions, imageUrl, limits, wallNames, type Placement, type Room, type WallId, type Work } from "@/lib/museum/types";
+import { FrameShape } from "../FrameShape";
+import { DecorPicker, FramePicker } from "./DecorPicker";
 import { Field } from "./forms";
 
 type Props = { expoId: string; number: number; initial: Room; works: Work[]; doors: Doors; elsewhere: Record<string, number> };
@@ -93,7 +94,7 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
   const remove = (id: string) => { setSelected(null); if (id === "panel") patch({ panelWall: null }); else patch({ placements: room.placements.filter((p) => p.workId !== id) }); };
 
   const hang = (work: Work, target = wall) => {
-    const frame = room.placements.at(-1)?.frame ?? "noir";
+    const frame = room.placements.find((p) => p.workId === work.id)?.frame ?? room.frame;
     const { w, h } = workSize(work, frame);
     const others = { ...room, placements: room.placements.filter((p) => p.workId !== work.id) };
     const x = freeSpot(others, target, byId, doors, w);
@@ -153,7 +154,7 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
             ref={svg} viewBox={`-0.15 -0.15 ${len + 0.3} ${room.height + 0.6}`} className="block max-h-[62vh] w-full touch-none select-none bg-[#cfd3d1]"
             onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target as Element).hasAttribute("data-wall")) setSelected(null); }}
           >
-            <rect data-wall="" width={len} height={room.height} fill={wallTone(room)} />
+            <rect data-wall="" width={len} height={room.height} fill={wallTone(room, wall)} />
             <rect y={room.height} width={len} height=".12" fill="#77706a" />
             <g className="pointer-events-none" strokeWidth=".014">
               <line x1="0" x2={len} y1={room.height - EYE_LINE} y2={room.height - EYE_LINE} stroke="#fff" opacity=".7" />
@@ -175,7 +176,7 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
               const mark = bad.has(p.workId) ? "#c81e1e" : selected === p.workId ? "#1f45d6" : null;
               return (
                 <g key={p.workId} tabIndex={0} role="button" aria-label={`${w.title}, à ${p.x} m du bord gauche`} className="cursor-grab outline-none" onPointerDown={(e) => down(e, p.workId, p.x, p.y)} onKeyDown={(e) => key(e, p.workId, p.x, p.y)} onFocus={() => setSelected(p.workId)}>
-                  <rect x={x - f} y={y - f} width={ww + 2 * f} height={wh + 2 * f} fill={frameColors[p.frame]} />
+                  <FrameShape x={x} y={y} w={ww} h={wh} f={f} frame={p.frame} />
                   <image href={imageUrl(w.image, "small")} x={x} y={y} width={ww} height={wh} preserveAspectRatio="xMidYMid slice" />
                   {mark && <rect x={x - f - 0.03} y={y - f - 0.03} width={ww + 2 * f + 0.06} height={wh + 2 * f + 0.06} fill="none" stroke="#fff" strokeWidth=".07" />}
                   {mark && <rect x={x - f - 0.03} y={y - f - 0.03} width={ww + 2 * f + 0.06} height={wh + 2 * f + 0.06} fill="none" stroke={mark} strokeWidth=".035" />}
@@ -192,20 +193,24 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
           {current && byId[current.workId] && (
             <section className="mt-5 grid gap-5 bg-white p-5 sm:grid-cols-[1fr_auto] sm:items-end" aria-label="Œuvre sélectionnée">
               <div className="sm:col-span-2"><p className="font-semibold">{byId[current.workId].title}</p><p className="text-sm text-mute-m">{dimensions(byId[current.workId])}</p></div>
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
                 <Field label="Mur"><select className="m-input" value={wall} onChange={(e) => hang(byId[current.workId], e.target.value as WallId)}>{WALLS.map((w) => <option key={w} value={w}>{wallNames[w]}</option>)}</select></Field>
-                <Field label="Cadre"><select className="m-input" value={current.frame} onChange={(e) => setPlacement(current.workId, { frame: e.target.value as FrameId })}>{Object.entries(frameNames).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
                 <Meters label="Depuis la gauche (m)" value={current.x} onChange={(x) => commit(moved(room, current.workId, x, current.y))} />
                 <Meters label="Centre à (m du sol)" value={current.y} onChange={(y) => commit(moved(room, current.workId, current.x, y))} />
               </div>
               <button type="button" className="m-btn-line" onClick={() => remove(current.workId)}>Décrocher</button>
+              <div className="sm:col-span-2"><FramePicker legend="Cadre de cette œuvre" value={current.frame} onPick={(frame) => setPlacement(current.workId, { frame })} /></div>
             </section>
           )}
 
           <section className="mt-10 border-t border-line-m pt-7">
-            <h2 className="mb-1.5 text-xl">Environnement</h2>
-            <p className="mb-5 text-sm text-mute-m">Il règle l&apos;architecture, les couleurs, le sol et la lumière. Vous pouvez ensuite ajuster chaque détail.</p>
-            <EnvironmentPicker value={room.environment} onPick={(id) => commit(applyEnvironment(room, id))} />
+            <h2 className="mb-1.5 text-xl">Décor</h2>
+            <p className="mb-6 text-sm text-mute-m">L&apos;aperçu montre vos réglages avant l&apos;enregistrement, sans les passages vers les autres salles. Cliquez sur une œuvre pour la sélectionner.</p>
+            <DecorPicker
+              decor={decorOf(room)} room={room} works={byId} wall={wall} onWall={(w) => { setWall(w); setSelected(null); }}
+              onChange={(p) => commit(applyDecor(room, p))}
+              onPick={(id) => { const p = room.placements.find((x) => x.workId === id); if (p) { setWall(p.wall); setSelected(id); } }}
+            />
           </section>
 
           <section className="mt-10 grid gap-x-10 gap-y-5 border-t border-line-m pt-7 lg:grid-cols-2">
@@ -230,18 +235,6 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
             <div className="space-y-5">
               <div className="grid grid-cols-3 gap-4">
                 {([["width", "Largeur (m)"], ["depth", "Profondeur (m)"], ["height", "Hauteur (m)"]] as const).map(([k, l]) => <Meters key={k} label={l} value={room[k]} min={limits[k][0]} max={limits[k][1]} onChange={(v) => patch({ [k]: v })} />)}
-              </div>
-              <fieldset>
-                <legend className="mb-1.5 text-sm font-semibold">Couleur des murs</legend>
-                {environments[room.environment].tone && <p className="text-sm text-mute-m">Cet environnement garde sa matière brute : {environments[room.environment].wall === "brique" ? "la brique" : "le béton"}.</p>}
-                <div hidden={Boolean(environments[room.environment].tone)} className="flex flex-wrap items-center gap-2 [&[hidden]]:hidden">
-                  {wallColors.map((c) => <button key={c} type="button" aria-label={`Couleur ${c}`} aria-pressed={room.wallColor === c} onClick={() => patch({ wallColor: c })} className={`size-9 cursor-pointer border border-black/20 ${room.wallColor === c ? "outline-2 outline-offset-2 outline-signal" : ""}`} style={{ background: c }} />)}
-                  <label className="ml-1 flex cursor-pointer items-center gap-2 text-sm">Autre<input type="color" value={room.wallColor} onChange={(e) => patch({ wallColor: e.target.value })} className="h-9 w-12 cursor-pointer border border-line-m bg-white p-1" /></label>
-                </div>
-              </fieldset>
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="Sol"><select className="m-input" value={room.floor} onChange={(e) => patch({ floor: e.target.value as FloorId })}>{Object.entries(floorNames).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-                <Field label="Éclairage"><select className="m-input" value={room.lighting} onChange={(e) => patch({ lighting: e.target.value as LightingId })}>{Object.entries(lightingNames).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
               </div>
             </div>
           </section>

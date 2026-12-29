@@ -6,7 +6,7 @@ import { environments } from "@/lib/museum/environments";
 import { WALLS, type Room, type WallId, type Work } from "@/lib/museum/types";
 import { GAP } from "./plan-geometry";
 import type { Box, Glass, Lighting, LightScene, Spot, Vec } from "./lighting";
-import { lightTexture, surfaces, type Materials, type SurfaceName } from "./materials";
+import { floors, lightTexture, surfaces, type Materials, type SurfaceName } from "./materials";
 
 const linear = (hex: string): Vec => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 const scaleVec = (v: Vec, k: number): Vec => [v[0] * k, v[1] * k, v[2] * k];
@@ -20,6 +20,14 @@ export function wallAxes(room: Pick<Room, "width" | "depth">, wall: WallId) {
     case "S": return { ox: a, oz: b, dx: -1, dz: 0, nx: 0, nz: -1, rot: Math.PI };
     case "W": return { ox: -a, oz: b, dx: 0, dz: -1, nx: 1, nz: 0, rot: Math.PI / 2 };
   }
+}
+
+/** Matière et teinte d'un mur. Un mur brut auquel on donne une couleur est enduit et peint. */
+export function wallFinish(room: Room, wall: WallId): { surface: SurfaceName; tint: string } {
+  const own = room.wallColors[wall];
+  if (own) return { surface: "platre", tint: own };
+  const surface = environments[room.environment].wall;
+  return { surface, tint: surface === "platre" ? room.wallColor : "#ffffff" };
 }
 
 const RAIL = 1.35; // distance du rail de spots au mur
@@ -79,9 +87,13 @@ export function planRoom(room: Room, works: Record<string, Work>): Plan {
 }
 
 export function lightScene(room: Room, works: Record<string, Work>, doors: Doors, plan = planRoom(room, works)): LightScene {
-  const env = environments[room.environment];
   const night = room.lighting === "soir";
-  const wall: Vec = env.wall === "platre" ? linear(room.wallColor).map((c) => c * 0.84) as Vec : surfaces[env.wall].albedo;
+  const wall = (id: WallId): Vec => {
+    const { surface, tint } = wallFinish(room, id);
+    return surface === "platre" ? linear(tint).map((c) => c * 0.84) as Vec : surfaces[surface].albedo;
+  };
+  const ground = floors[room.floor];
+  const floor = linear(ground.tint).map((c, i) => c * surfaces[ground.surface].albedo[i]) as Vec;
   const ceiling: Vec = room.environment === "beton" ? surfaces["beton-mur"].albedo : room.environment === "atelier" ? [0.55, 0.54, 0.52] : [0.8, 0.8, 0.78];
   // Un peu moins saturés que la réalité : l'œil compense la dominante d'une pièce, pas un écran.
   const soft = (c: Vec): Vec => { const g = (c[0] + c[1] + c[2]) / 3; return c.map((x) => g + (x - g) * 0.45) as Vec; };
@@ -93,7 +105,7 @@ export function lightScene(room: Room, works: Record<string, Work>, doors: Doors
   const sun = room.environment === "atelier" && !night;
   return {
     W: room.width, D: room.depth, H: room.height,
-    albedo: { floor: soft(surfaces[room.floor].albedo), ceiling, wall: soft(wall) },
+    albedo: { floor: soft(floor), ceiling, N: soft(wall("N")), E: soft(wall("E")), S: soft(wall("S")), W: soft(wall("W")) },
     glass: plan.glass,
     sky: night ? [0.05, 0.058, 0.08] : sun ? [0.92, 1, 1.1] : [1, 1, 0.98],
     sun: sun ? { dir: [0.34, 0.9, 0.27], power: [3.5, 3.1, 2.5] } : undefined,
@@ -138,7 +150,7 @@ function moulding(profile: [number, number][], from: number, to: number, len: nu
 }
 
 /** Projette la carte de lumière du mur sur un élément posé en (cx, cy). */
-function onWall(g: THREE.BufferGeometry, cx: number, cy: number, len: number, H: number, flat = false) {
+export function onWall(g: THREE.BufferGeometry, cx: number, cy: number, len: number, H: number, flat = false) {
   const p = g.attributes.position;
   const uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) { uv[i * 2] = ((flat ? 0 : p.getX(i)) + cx) / len; uv[i * 2 + 1] = (p.getY(i) + cy) / H; }
@@ -185,7 +197,7 @@ function metric(g: THREE.BufferGeometry, swap = false) {
   return g;
 }
 
-export type Built = { group: THREE.Group; walls: THREE.Mesh[]; floor: THREE.Mesh; /** Matériaux éclairés par la capture de la salle. */ reflective: THREE.MeshStandardMaterial[] };
+export type Built = { group: THREE.Group; /** Cartes de lumière, par surface. */ maps: Record<string, THREE.Texture>; walls: THREE.Mesh[]; floor: THREE.Mesh; /** Matériaux éclairés par la capture de la salle. */ reflective: THREE.MeshStandardMaterial[] };
 
 const CORNICE: [number, number][] = [[0, -0.34], [0.02, -0.34], [0.025, -0.3], [0.05, -0.285], [0.05, -0.24], [0.07, -0.21], [0.12, -0.17], [0.19, -0.14], [0.19, -0.1], [0.225, -0.09], [0.24, -0.05], [0.24, -0.02], [0.27, -0.02], [0.27, 0]];
 const SMALL_CORNICE: [number, number][] = [[0, -0.16], [0.02, -0.16], [0.03, -0.12], [0.07, -0.06], [0.1, -0.04], [0.1, 0]];
@@ -204,13 +216,12 @@ export function buildRoom(ctx: Ctx): Built {
   const add = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D = group) => { const mesh = new THREE.Mesh(keep(g), m); parent.add(mesh); return mesh; };
 
   // Sol (jusque sous le passage)
-  const floor = add(slab(room, -W / 2, W / 2, -D / 2 - (doors.north ? GAP : 0), D / 2, 0, true), mats.lit(std(room.floor), maps.floor, { mirror: true }));
+  const floor = add(slab(room, -W / 2, W / 2, -D / 2 - (doors.north ? GAP : 0), D / 2, 0, true), mats.lit(std(floors[room.floor].surface, floors[room.floor].tint), maps.floor, { mirror: true }));
 
   // Murs et leurs moulures, dans le repère du mur
-  const wallName = environments[env].wall;
-  const tint = wallName === "platre" ? room.wallColor : 0xffffff;
   const walls: THREE.Mesh[] = [];
   for (const wall of WALLS) {
+    const { surface, tint } = wallFinish(room, wall);
     const len = wallLength(room, wall);
     const door = doorSpan(room, wall, doors);
     const a = wallAxes(room, wall);
@@ -227,7 +238,7 @@ export function buildRoom(ctx: Ctx): Built {
     const uv1 = g.attributes.uv.clone();
     for (let i = 0; i < uv1.count; i++) uv1.setXY(i, uv1.getX(i) / len, uv1.getY(i) / H);
     g.setAttribute("uv1", uv1);
-    walls.push(add(g, mats.lit(std(wallName, tint), maps[wall]), side));
+    walls.push(add(g, mats.lit(std(surface, tint), maps[wall]), side));
 
     const trim = (color: THREE.ColorRepresentation) => mats.lit(std("platre", color), maps[wall], { wall: normal });
     const runs: [number, number][] = door ? [[0, door[0]], [door[1], len]] : [[0, len]];
@@ -246,7 +257,7 @@ export function buildRoom(ctx: Ctx): Built {
       if (env === "salon") {
         // Lambris bas : cimaise et panneaux moulurés, sous la zone d'accrochage.
         const rail: [number, number][] = [[0, 0.8], [0.012, 0.8], [0.02, 0.825], [0.036, 0.835], [0.036, 0.855], [0.02, 0.865], [0, 0.87]];
-        const same = trim(room.wallColor);
+        const same = trim(tint);
         for (const [x0, x1] of runs) {
           const [s, e] = [x0 ? x0 + 0.17 : 0, x1 < len ? x1 - 0.17 : len];
           add(moulding(rail, s, e, len, H), same, side);
@@ -273,8 +284,9 @@ export function buildRoom(ctx: Ctx): Built {
   // Passage dans l'épaisseur du mur
   if (doors.north) {
     // Éclairé par la lumière du mur voisin, un peu atténuée dans l'épaisseur.
+    const { surface, tint } = wallFinish(room, "N");
     const inner = (k: number) => {
-      const m = env === "atelier" ? metal(0x2a2b2d, 0.55) : std(wallName, env === "salon" || env === "verriere" ? 0xf3f0e8 : tint);
+      const m = env === "atelier" ? metal(0x2a2b2d, 0.55) : std(surface, env === "salon" || env === "verriere" ? 0xf3f0e8 : tint);
       mats.lit(m, maps.N).lightMapIntensity = k;
       return m;
     };
@@ -330,7 +342,7 @@ export function buildRoom(ctx: Ctx): Built {
       }
     }
   }
-  return { group, walls, floor, reflective };
+  return { group, maps, walls, floor, reflective };
 }
 
 type Add = (g: THREE.BufferGeometry, m: THREE.Material, parent?: THREE.Object3D) => THREE.Mesh;

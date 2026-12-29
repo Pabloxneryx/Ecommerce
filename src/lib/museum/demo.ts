@@ -56,7 +56,7 @@ const byId = (ids: number[]) => ids.map((id) => demoWorks.find((w) => w.id === S
 function rooms(prefix: string, specs: (Partial<Room> & { name: string; text: string; ids: number[]; frame: FrameId })[]): Room[] {
   return specs.map(({ ids, frame, ...spec }, i) => {
     const works = byId(ids);
-    return autoHang({ ...newRoom(`${prefix}-${i + 1}`, spec.name), ...spec }, works, doorsOf(i, specs.length), Object.fromEntries(works.map((w) => [w.id, frame]))).room;
+    return autoHang({ ...newRoom(`${prefix}-${i + 1}`, spec.name), ...spec, frame }, works, doorsOf(i, specs.length), Object.fromEntries(works.map((w) => [w.id, frame]))).room;
   });
 }
 

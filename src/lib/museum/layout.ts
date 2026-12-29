@@ -1,13 +1,15 @@
 // Géométrie des salles : fonctions pures partagées par le site, l'éditeur et le moteur 3D.
+import { applyDecor, type Decor } from "./environments";
 import { WALLS, limits, type Exhibition, type FrameId, type Placement, type Room, type WallId, type Work } from "./types";
 
 export const DOOR_WIDTH = 2.4;
 export const DOOR_HEIGHT = 2.8;
 export const PANEL = { width: 1.5, height: 1.5, y: 1.6 };
 export const EYE_LINE = 1.55;
+const frameScale: Record<FrameId, number> = { noir: 1, blanc: 1, bois: 1, noyer: 1, or: 1.4, baroque: 2.3, argent: 1.4, caisse: 0.9, passe: 2.4, aucun: 0 };
 /** Largeur du cadre en mètres : plus fin autour des petits formats. */
 export const frameWidth = (work: Pick<Work, "widthCm" | "heightCm">, frame: FrameId) =>
-  frame === "aucun" ? 0 : clamp(Math.min(work.widthCm, work.heightCm) * 0.0007, 0.018, 0.055) * (frame === "or" ? 1.4 : 1);
+  clamp(Math.min(work.widthCm, work.heightCm) * 0.0007, 0.018, 0.055) * frameScale[frame];
 const DOOR_MARGIN = 0.25;
 const EDGE = 0.2;
 
@@ -150,22 +152,24 @@ export const round = (n: number) => Math.round(n * 100) / 100;
 export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 export function newRoom(id: string, name: string): Room {
-  return { id, name, text: "", environment: "verriere", width: 9, depth: 10, height: 4.6, wallColor: "#e9e8e3", floor: "parquet", lighting: "jour", panelWall: "W", panelX: 1.5, placements: [] };
+  return { id, name, text: "", environment: "verriere", width: 9, depth: 10, height: 4.6, wallColor: "#e9e8e3", wallColors: {}, floor: "parquet", lighting: "jour", frame: "noir", panelWall: "W", panelX: 1.5, placements: [] };
 }
 
 /** Compose des salles complètes à partir d'une liste d'œuvres (environ six par salle). */
-export function compose(works: Work[], makeId: () => string): Room[] {
+export function compose(works: Work[], makeId: () => string, decor?: Partial<Decor>): Room[] {
   const count = Math.max(1, Math.ceil(works.length / 7));
   const rooms: Room[] = [];
   for (let i = 0; i < count; i++) {
     const chunk = works.slice(Math.round((i * works.length) / count), Math.round(((i + 1) * works.length) / count));
     const doors = doorsOf(i, count);
     const tallest = Math.max(0, ...chunk.map((w) => w.heightCm / 100));
-    const base = { ...newRoom(makeId(), `Salle ${i + 1}`), wallColor: ["#e9e8e3", "#6d8078", "#4a6076"][i % 3] };
-    base.height = clamp(round(Math.max(4.6, tallest + 1.4)), ...limits.height);
-    let result = autoHang(base, chunk, doors);
+    const empty = newRoom(makeId(), `Salle ${i + 1}`);
+    const base = decor ? applyDecor(empty, decor) : { ...empty, wallColor: ["#e9e8e3", "#6d8078", "#4a6076"][i % 3] };
+    base.height = clamp(round(Math.max(base.height, tallest + 1.4)), ...limits.height);
+    const frames = Object.fromEntries(chunk.map((w) => [w.id, base.frame]));
+    let result = autoHang(base, chunk, doors, frames);
     for (let d = base.depth + 2; result.rest.length && d <= limits.depth[1]; d += 2) {
-      result = autoHang({ ...base, depth: d, width: Math.min(limits.width[1], base.width + (d - base.depth) / 2) }, chunk, doors);
+      result = autoHang({ ...base, depth: d, width: Math.min(limits.width[1], base.width + (d - base.depth) / 2) }, chunk, doors, frames);
     }
     rooms.push(result.room);
   }

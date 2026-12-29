@@ -8,7 +8,7 @@ export type Spot = { pos: Vec; dir: Vec; power: Vec; inner: number; outer: numbe
 export type SurfaceId = "floor" | "ceiling" | "N" | "E" | "S" | "W";
 export type LightScene = {
   W: number; D: number; H: number;
-  albedo: { floor: Vec; ceiling: Vec; wall: Vec };
+  albedo: Record<SurfaceId, Vec>;
   glass: Glass[];
   sky: Vec;
   sun?: { dir: Vec; power: Vec };
@@ -124,7 +124,6 @@ const RAYS = 128;
 
 export function solveLighting(sc: LightScene): Lighting {
   const list = surfaces(sc);
-  const albedo = (id: SurfaceId) => (id === "floor" ? sc.albedo.floor : id === "ceiling" ? sc.albedo.ceiling : sc.albedo.wall);
 
   // 1. Grille grossière pour les rebonds.
   const cell = 0.5;
@@ -167,7 +166,7 @@ export function solveLighting(sc: LightScene): Lighting {
       direct(sc, s, p, E, id * 3);
       const door = (s.id === "N" && sc.doors.north) || (s.id === "S" && sc.doors.south) ? Math.abs(p[0]) < sc.doors.half && p[1] < sc.doors.height : false;
       const glazed = s.id === "ceiling" && sc.glass.some((g) => p[0] > g.x0 && p[0] < g.x1 && p[2] > g.z0 && p[2] < g.z1);
-      for (let k = 0; k < 3; k++) rho[id * 3 + k] = glazed ? 0 : albedo(s.id)[k] * (door ? 0.7 : 1);
+      for (let k = 0; k < 3; k++) rho[id * 3 + k] = glazed ? 0 : sc.albedo[s.id][k] * (door ? 0.7 : 1);
       for (let r = 0; r < RAYS; r++) {
         const d = dirs[r];
         hits[id * RAYS + r] = lookup(p[0] + n[0] * 0.002, p[1] + n[1] * 0.002, p[2] + n[2] * 0.002, u[0] * d[0] + v[0] * d[1] + n[0] * d[2], u[1] * d[0] + v[1] * d[1] + n[1] * d[2], u[2] * d[0] + v[2] * d[1] + n[2] * d[2]);
@@ -227,6 +226,14 @@ export function solveLighting(sc: LightScene): Lighting {
   const keep = sc.night ? 0.45 : 0.75;
   const white = tone.map((c) => scale * (grey / c) ** keep);
   for (const m of Object.values(maps)) for (let i = 0; i < m.data.length; i++) m.data[i] *= white[i % 3];
+  // Les reflets colorés de la pièce restent perceptibles, sans déformer la couleur de peinture choisie.
+  const tinge = sc.night ? 0.5 : 0.35;
+  for (const { data } of Object.values(maps)) {
+    for (let i = 0; i < data.length; i += 3) {
+      const g = (data[i] + data[i + 1] + data[i + 2]) / 3;
+      for (let k = 0; k < 3; k++) data[i + k] = g + (data[i + k] - g) * tinge;
+    }
+  }
   // L'œil lit un plafond blanc comme blanc, même quand seul le parquet l'éclaire.
   const c = maps.ceiling.data;
   for (let i = 0; i < c.length; i += 3) {
