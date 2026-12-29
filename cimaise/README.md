@@ -37,6 +37,7 @@ Un site est masqué 30 jours après la fin de cotisation, sans rien effacer (fon
 | Espace artiste | `src/app/(plateforme)/espace`, `src/actions/studio.ts` |
 | Comptes et sessions | `src/lib/auth.ts`, `src/actions/account.ts` |
 | Tables | `scripts/schema.sql` |
+| Logo de l'association | `public/logo.png` (fond transparent : sites, cartels, portfolio) et `public/logo-email.png` (fond blanc : e-mails) |
 
 ## Fonctions de l'espace artiste et de l'association
 

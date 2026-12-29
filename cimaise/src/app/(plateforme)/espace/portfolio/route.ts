@@ -12,6 +12,7 @@ export const maxDuration = 60;
 
 const FONT = path.join(process.cwd(), "assets/fonts/HankenGrotesk_400Regular.ttf");
 const BOLD = path.join(process.cwd(), "assets/fonts/HankenGrotesk_700Bold.ttf");
+const LOGO = path.join(process.cwd(), "public/logo.png");
 const W = 595.28, H = 841.89, M = 56, INK = "#191616", SOFT = "#6b6464";
 
 export async function GET(request: Request) {
@@ -26,11 +27,16 @@ export async function GET(request: Request) {
   const text = (s: string, size: number, o: { bold?: boolean; soft?: boolean; gap?: number; link?: string } = {}) =>
     doc.font(o.bold ? BOLD : FONT).fontSize(size).fillColor(o.soft ? SOFT : INK).text(s.replace(/\u202f/g, "\u00a0"), { width: W - 2 * M, lineGap: size * 0.3, paragraphGap: o.gap ?? 6, link: o.link });
 
+  // Logo de l'association : grand sur la couverture, discret au bas des autres pages.
+  const logo = (width: number, y: number) => doc.image(LOGO, W - M - width, y, { width });
+  doc.on("pageAdded", () => logo(88, H - 44));
+
   // Le fichier part au fur et à mesure : un gros portfolio ne remplit pas la mémoire.
   const draw = async () => {
     const cover = works[0]?.images[0] && (await image(works[0].images[0].id));
-    if (cover) doc.image(cover, M, M, { fit: [W - 2 * M, 470], align: "center", valign: "center" });
-    doc.y = 570; doc.x = M;
+    if (cover) doc.image(cover, M, M, { fit: [W - 2 * M, 430], align: "center", valign: "center" });
+    logo(160, H - M - 42);
+    doc.y = 525; doc.x = M;
     text(site.name, 38, { bold: true });
     text([site.discipline, site.city].filter(Boolean).join(", "), 14);
     if (site.tagline) text(site.tagline, 14, { soft: true });

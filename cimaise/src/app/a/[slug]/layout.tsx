@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import "@/app/site.css";
+import { Logo } from "@/components/Logo";
 import { SiteFrame } from "@/components/SiteView";
 import { config } from "@/lib/config";
 import { loadSite } from "@/lib/data";
@@ -30,6 +31,7 @@ export default async function Layout({ children, params }: LayoutProps<"/a/[slug
       )}
       <SiteFrame site={site} base={base} lang={lang} news={news} footer={
         <footer className="site-foot">
+          <Logo />
           <span>© {site.name}. {t.rights}</span>
           <span>
             {/* Lien simple : les deux langues partagent les mêmes routes, le routeur garderait l'ancienne en mémoire. */}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/Logo";
 import { getUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 
@@ -9,7 +10,7 @@ export default async function Layout({ children }: LayoutProps<"/">) {
       <a href="#contenu" className="skip">Aller au contenu</a>
       <header className="top">
         <div className="wrap">
-          <Link href="/" className="brand">{config.name}</Link>
+          <div className="brands"><Link href="/" className="brand">{config.name}</Link><Logo /></div>
           <nav aria-label="Principale">
             <Link href="/artistes">Artistes</Link>
             <Link href="/oeuvres">Œuvres</Link>
@@ -25,7 +26,7 @@ export default async function Layout({ children }: LayoutProps<"/">) {
       <main id="contenu">{children}</main>
       <footer className="bottom">
         <div className="wrap">
-          <Link href="/" className="brand">{config.name}</Link>
+          <div className="brands"><Link href="/" className="brand">{config.name}</Link><Logo /></div>
           <nav aria-label="Pied de page">
             <Link href="/artistes">Artistes</Link>
             <Link href="/oeuvres">Œuvres</Link>

@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["pdfkit"],
   turbopack: { root: path.resolve(process.cwd()) },
-  outputFileTracingIncludes: { "/espace/portfolio": ["./assets/fonts/*.ttf"] },
+  outputFileTracingIncludes: { "/espace/portfolio": ["./assets/fonts/*.ttf", "./public/logo.png"] },
   async headers() {
     return [
       {

@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       const link = config.joinUrl ? `\n\nPour renouveler : ${config.joinUrl}` : "";
       const [mine] = await q("insert into reminders (member_id, paid_until, kind) values ($1, $2, $3) on conflict do nothing returning 1", [m.id, m.until, m.kind]);
       if (!mine) continue;
-      if (await sendMail(m.email, subject, `Bonjour ${m.name},\n\n${text(formatDays(m.until, m.until))}${link}\n\nSi vous venez de renouveler, ignorez ce message.\n\n${asso}`)) sent++;
+      if (await sendMail(m.email, subject, `Bonjour ${m.name},\n\n${text(formatDays(m.until, m.until))}${link}\n\nSi vous venez de renouveler, ignorez ce message.\n\n${asso.replace(/^l/, "L")}`)) sent++;
       else await q("delete from reminders where member_id = $1 and paid_until = $2 and kind = $3", [m.id, m.until, m.kind]);
       await new Promise((ok) => setTimeout(ok, 550)); // Resend accepte deux envois par seconde.
     }

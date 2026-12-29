@@ -30,4 +30,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.rewrite(url, { request: { headers } });
 }
 
-export const config = { matcher: "/((?!_next/|i/|api/|demo/|icon.svg).*)" };
+export const config = { matcher: "/((?!_next/|i/|api/|demo/|icon.svg|logo.png).*)" };

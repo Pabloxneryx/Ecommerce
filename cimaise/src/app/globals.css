@@ -204,7 +204,16 @@ summary { cursor: pointer; font-weight: 600; font-size: 1.1rem; padding: 14px 0;
   @page { size: A4; margin: 12mm; }
   .top, .bottom, .space-head, .space-nav, .no-print, .skip { display: none !important; }
   .wrap.page { padding: 0; width: 100%; } .cartel.off { display: none; }
-  .labels { grid-template-columns: 90mm 90mm; gap: 0; } .cartel { height: 52mm; min-height: 0; break-inside: avoid; border: .2mm dashed #999; overflow: hidden; }
+  .labels { grid-template-columns: 90mm 90mm; gap: 0; } .cartel { min-height: 52mm; break-inside: avoid; border: .2mm dashed #999; }
 }
 @media (max-width: 860px) { .chooser, .events li { grid-template-columns: minmax(0, 1fr); } }
 .chooser p.label { margin: 0 0 10px; }
+
+/* Logo de l'association */
+.logo { display: block; width: 116px; aspect-ratio: 450 / 118; background: currentColor; mask: url(/logo.png) center / contain no-repeat; }
+.logo-link { display: block; color: inherit; } .logo-link:hover { opacity: .7; }
+.brands { display: flex; align-items: center; gap: 18px; } .brands .logo-link { padding-left: 18px; border-left: 1px solid currentColor; }
+.bottom .logo { width: 150px; } .bottom .brands { align-self: start; flex-wrap: wrap; }
+.mark { width: 32mm; height: auto; align-self: end; } .cartel.off .mark { opacity: .3; }
+@media print { .cartel { grid-template-rows: 1fr auto; } }
+@media (forced-colors: active) { .logo { forced-color-adjust: none; background: CanvasText; } }

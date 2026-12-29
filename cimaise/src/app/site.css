@@ -149,3 +149,4 @@ body > .site { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
 .show-page h1 { font-size: clamp(2.2em, 7cqw, 5em); margin: 0 0 20px; overflow-wrap: anywhere; }
 .tete-centre .show-page :is(h1, .pre) { text-align: center; margin-inline: auto; }
 @container (min-width: 760px) { .news > article:has(img) { grid-template-columns: 300px minmax(0, 1fr); } }
+.site-foot { align-items: center; } .site-foot .logo { width: 130px; }
