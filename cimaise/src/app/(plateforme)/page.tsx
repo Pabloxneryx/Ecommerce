@@ -11,7 +11,7 @@ const FAQ: [string, string][] = [
   ["Qui peut créer un site ?", `Les adhérents de ${config.association} à jour de cotisation. L'association vous envoie une invitation personnelle, qui sert à ouvrir votre compte.`],
   ["Combien ça coûte ?", "Rien de plus que votre cotisation : le site est gratuit pour les adhérents, sans carte bancaire et sans commission sur vos ventes."],
   ["Que devient mon site si ma cotisation se termine ?", "Il reste en ligne 30 jours, le temps de renouveler. Ensuite il est masqué au public, mais rien n'est effacé : il revient dès que l'association enregistre votre renouvellement."],
-  ["Est-ce que je garde mes droits ?", "Oui. Vous restez propriétaire de vos œuvres et de vos images. Vous nous autorisez seulement à les afficher sur votre site et dans les pages Artistes et Œuvres, tant qu'elles sont en ligne."],
+  ["Est-ce que je garde mes droits ?", "Oui. Vous restez propriétaire de vos œuvres et de vos images. Vous nous autorisez seulement à les afficher sur votre site et dans les pages Artistes, Œuvres et Expositions, tant qu'elles sont en ligne."],
   ["Faut-il savoir faire un site ?", "Non. Vous remplissez une fiche par œuvre et vous choisissez un thème, que vous pouvez ensuite ajuster. L'aperçu se met à jour pendant que vous réglez."],
   ["Puis-je vendre mes œuvres ?", "Vous pouvez afficher un prix et un état : disponible, réservée, vendue ou hors vente. Les personnes intéressées vous écrivent depuis la fiche, et la vente se conclut directement entre vous."],
   ["Quelles images envoyer ?", "Des photos JPEG ou PNG, même lourdes : elles sont réduites à 2000 pixels avant l'envoi, et leurs données de localisation sont retirées."],
@@ -54,7 +54,10 @@ export default async function Home() {
           <div><dt>Une adresse à votre nom</dt><dd>Courte, facile à écrire sur un cartel ou une carte de visite.</dd></div>
           <div><dt>Votre démarche et votre parcours</dt><dd>Biographie, texte de démarche et liste d&apos;expositions, classée par année.</dd></div>
           <div><dt>Les demandes au même endroit</dt><dd>Chaque message arrive avec l&apos;œuvre concernée. Votre e-mail reste caché.</dd></div>
-          <div><dt>Une place dans la galerie commune</dt><dd>Vos œuvres publiées apparaissent dans les pages Artistes et Œuvres.</dd></div>
+          <div><dt>Actualités et agenda</dt><dd>La vie de l&apos;atelier sur votre site, et vos dates dans l&apos;agenda commun. Les visiteurs peuvent vous suivre par e-mail.</dd></div>
+          <div><dt>Cartels et portfolio à imprimer</dt><dd>Une étiquette par œuvre avec son QR code, et un dossier d&apos;artiste en PDF.</dd></div>
+          <div><dt>Français et anglais</dt><dd>Une seconde version de votre site pour les galeries et collectionneurs étrangers.</dd></div>
+          <div><dt>Une place dans la galerie commune</dt><dd>Vos œuvres publiées apparaissent dans les pages Artistes et Œuvres, et peuvent rejoindre une exposition collective.</dd></div>
           <div><dt>Un brouillon tant qu&apos;il le faut</dt><dd>Personne ne voit votre site avant que vous ne le mettiez en ligne.</dd></div>
         </dl>
       </section>

@@ -133,3 +133,95 @@ create or replace function member_active(uid uuid) returns boolean language sql 
 
 alter table sites add column if not exists cadre text not null default 'ombre';
 alter table sites add column if not exists entete text not null default 'ligne';
+
+-- Version anglaise et vidéos
+alter table sites add column if not exists english boolean not null default false;
+alter table sites add column if not exists tagline_en text not null default '';
+alter table sites add column if not exists bio_en text not null default '';
+alter table sites add column if not exists statement_en text not null default '';
+alter table sites add column if not exists video_url text not null default '';
+alter table artworks add column if not exists title_en text not null default '';
+alter table artworks add column if not exists technique_en text not null default '';
+alter table artworks add column if not exists description_en text not null default '';
+alter table artworks add column if not exists video_url text not null default '';
+
+-- Actualités
+create table if not exists posts (
+  id serial primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  title text not null,
+  body text not null default '',
+  video_url text not null default '',
+  visible boolean not null default true,
+  sent_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists posts_user_idx on posts(user_id, created_at desc);
+alter table images add column if not exists post_id integer references posts(id) on delete cascade;
+create index if not exists images_post_idx on images(post_id, position);
+
+-- Agenda. user_id vide : événement de l'association.
+create table if not exists events (
+  id serial primary key,
+  user_id uuid references users(id) on delete cascade,
+  kind text not null,
+  title text not null,
+  starts date not null,
+  ends date not null,
+  hours text not null default '',
+  venue text not null default '',
+  city text not null default '',
+  url text not null default '',
+  description text not null default '',
+  check (ends >= starts)
+);
+create index if not exists events_ends_idx on events(ends);
+
+-- Expositions collectives composées par l'association
+create table if not exists collectives (
+  id serial primary key,
+  slug text not null constraint collectives_slug_key unique,
+  title text not null,
+  intro text not null default '',
+  theme text not null,
+  published boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create table if not exists collective_works (
+  collective_id integer not null references collectives(id) on delete cascade,
+  artwork_id integer not null references artworks(id) on delete cascade,
+  position integer not null,
+  primary key (collective_id, artwork_id)
+);
+
+-- Visites par jour ; artwork_id 0 : page d'accueil du site
+create table if not exists views (
+  user_id uuid not null references users(id) on delete cascade,
+  day date not null,
+  artwork_id integer not null default 0,
+  count integer not null default 1,
+  primary key (user_id, day, artwork_id)
+);
+
+-- Abonnés aux actualités d'un artiste (double confirmation)
+create table if not exists followers (
+  id serial primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  email text not null,
+  token text not null unique,
+  confirmed boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (user_id, email)
+);
+
+create table if not exists reminders (
+  member_id integer not null references members(id) on delete cascade,
+  paid_until date not null,
+  kind text not null,
+  sent_at timestamptz not null default now(),
+  primary key (member_id, paid_until, kind)
+);
+
+-- Un site visible du public.
+create or replace function site_public(uid uuid) returns boolean language sql stable
+  as $$ select exists (select 1 from sites where user_id = uid and published and not suspended and member_active(uid)) $$;

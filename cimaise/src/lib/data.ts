@@ -3,7 +3,9 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getUser } from "./auth";
+import { siteUrl } from "./config";
 import { q } from "./db";
+import { disciplineName, type Lang } from "./i18n";
 import type { Pic, SiteFace, Work } from "./options";
 
 export type Site = SiteFace & {
@@ -12,6 +14,11 @@ export type Site = SiteFace & {
   statement: string;
   website: string;
   instagram: string;
+  video_url: string;
+  english: boolean;
+  tagline_en: string;
+  bio_en: string;
+  statement_en: string;
   portrait_id: string | null;
   published: boolean;
   suspended: boolean;
@@ -32,6 +39,7 @@ const toWork = ({ pics, ...r }: Row): Work => ({
   images: pics.map((p) => ({ id: p.id, ...pic(p.id, p.width, p.height) })),
 });
 const WORK = `w.id, w.title, w.year, w.technique, w.height, w.width, w.depth, w.series, w.description, w.price_cents, w.status, w.visible,
+  w.video_url, w.title_en, w.technique_en, w.description_en,
   coalesce((select json_agg(json_build_object('id', i.id, 'width', i.width, 'height', i.height) order by i.position) from images i where i.artwork_id = w.id), '[]') as pics`;
 
 export async function getWorks(userId: string, all = false) {
@@ -59,9 +67,54 @@ export const loadSite = cache(async (slug: string) => {
     if (u?.id !== site.user_id && !u?.is_admin) notFound();
   }
   // Sur un sous-domaine, les liens partent de la racine (voir proxy.ts).
-  const base = (await headers()).get("x-cimaise-sub") ? "" : `/a/${slug}`;
-  return { site, base };
+  const h = await headers();
+  const root = h.get("x-cimaise-sub") ? "" : `/a/${slug}`;
+  const lang: Lang = h.get("x-cimaise-lang") === "en" ? "en" : "fr";
+  if (lang === "en" && !site.english) notFound();
+  const [{ news }] = await q<{ news: boolean }>(
+    "select exists (select 1 from posts where user_id = $1 and visible) or exists (select 1 from events where user_id = $1 and ends >= (now() at time zone 'Europe/Paris')::date) as news", [site.user_id]);
+  const shown = lang === "en" ? { ...site, tagline: site.tagline_en || site.tagline, bio: site.bio_en || site.bio, statement: site.statement_en || site.statement, discipline: disciplineName(site.discipline, lang) } : site;
+  return { site: shown, root, base: lang === "en" ? `${root}/en` : root, lang, news };
 });
+
+export const inLang = (w: Work, lang: Lang): Work => (lang === "en" ? { ...w, title: w.title_en || w.title, technique: w.technique_en || w.technique, description: w.description_en || w.description } : w);
+
+export function alternates(site: Site, lang: Lang, path = "") {
+  const url = siteUrl(site.slug);
+  return { canonical: url + (lang === "en" ? "/en" : "") + path, ...(site.english && { languages: { fr: url + path, en: `${url}/en${path}` } }) };
+}
+
+export type Post = { id: number; title: string; body: string; video_url: string; visible: boolean; sent_at: Date | null; created_at: Date; images: Work["images"] };
+export async function getPosts(userId: string, all = false) {
+  const rows = await q<Omit<Post, "images"> & { pics: Row["pics"] }>(
+    `select p.id, p.title, p.body, p.video_url, p.visible, p.sent_at, p.created_at,
+       coalesce((select json_agg(json_build_object('id', i.id, 'width', i.width, 'height', i.height) order by i.position) from images i where i.post_id = p.id), '[]') as pics
+     from posts p where p.user_id = $1 and (p.visible or $2) order by p.created_at desc limit 200`, [userId, all]);
+  return rows.map(({ pics, ...p }): Post => ({ ...p, images: pics.map((i) => ({ id: i.id, ...pic(i.id, i.width, i.height) })) }));
+}
+
+export type Happening = { id: number; user_id: string | null; kind: string; title: string; starts: string; ends: string; hours: string; venue: string; city: string; url: string; description: string; slug: string | null; artist: string | null; past: boolean };
+const EVENT = `select e.id, e.user_id, e.kind, e.title, to_char(e.starts, 'YYYY-MM-DD') as starts, to_char(e.ends, 'YYYY-MM-DD') as ends, e.hours, e.venue, e.city, e.url, e.description,
+  s.slug, s.name as artist, e.ends < (now() at time zone 'Europe/Paris')::date as past from events e left join sites s on s.user_id = e.user_id`;
+export const getAgenda = (limit = 200) => q<Happening>(`${EVENT} where e.ends >= (now() at time zone 'Europe/Paris')::date and (e.user_id is null or site_public(e.user_id)) order by e.starts, e.id limit $1`, [limit]);
+export const getEvents = (userId: string, all = false) => q<Happening>(`${EVENT} where e.user_id = $1 and ($2 or e.ends >= (now() at time zone 'Europe/Paris')::date) order by e.starts, e.id`, [userId, all]);
+export const getAssociationEvents = () => q<Happening>(`${EVENT} where e.user_id is null order by e.starts, e.id`);
+
+export type Collective = { id: number; slug: string; title: string; intro: string; theme: string; published: boolean; count: number };
+const COLLECTIVE = `select c.*, (select count(*)::int from collective_works cw join artworks w on w.id = cw.artwork_id where cw.collective_id = c.id and w.visible and site_public(w.user_id)) as count from collectives c`;
+export const getCollectives = (all = false) => q<Collective>(`${COLLECTIVE} where c.published or $1 order by c.created_at desc`, [all]);
+export const getCollective = async (slug: string) => (await q<Collective>(`${COLLECTIVE} where c.slug = $1`, [slug]))[0];
+export async function getCollectiveWorks(id: number) {
+  const rows = await q<Row & { slug: string; artist: string }>(
+    `select ${WORK}, s.slug, s.name as artist from collective_works cw join artworks w on w.id = cw.artwork_id join sites s on s.user_id = w.user_id
+     where cw.collective_id = $1 and w.visible and site_public(w.user_id) order by cw.position`, [id]);
+  return rows.map((r): ListedWork => ({ ...toWork(r), slug: r.slug, artist: r.artist }));
+}
+/** Toutes les œuvres publiques, pour composer une exposition. */
+export async function getPublicWorks() {
+  const rows = await q<Row & { slug: string; artist: string }>(`select ${WORK}, s.slug, s.name as artist from artworks w join sites s on s.user_id = w.user_id where w.visible and site_public(w.user_id) order by s.name, w.position, w.id limit 3000`);
+  return rows.map((r): ListedWork => ({ ...toWork(r), slug: r.slug, artist: r.artist }));
+}
 
 const PAGE = 24;
 export type ListedWork = Work & { slug: string; artist: string };

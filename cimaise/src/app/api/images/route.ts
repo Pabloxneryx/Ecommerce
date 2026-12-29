@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   if (!size || !small || Math.max(size.width, size.height) > 2000 || Math.max(small.width, small.height) > 800) return no("Image illisible.", 400);
 
   // Images envoyées puis abandonnées avant l'enregistrement.
-  await q("delete from images i where user_id = $1 and artwork_id is null and created_at < now() - interval '1 day' and not exists (select 1 from sites s where s.portrait_id = i.id)", [user.id]);
+  await q("delete from images i where user_id = $1 and artwork_id is null and post_id is null and created_at < now() - interval '1 day' and not exists (select 1 from sites s where s.portrait_id = i.id)", [user.id]);
   const [row] = await q<{ id: string }>(
     `insert into images (user_id, width, height, large, medium) select $1, $2, $3, $4, $5
      where (select count(*) from images where user_id = $1) < $6 returning id`,

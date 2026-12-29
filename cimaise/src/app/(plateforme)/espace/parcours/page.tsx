@@ -5,13 +5,14 @@ import { Field, Form, Status, Submit } from "@/components/Form";
 import { requireUser } from "@/lib/auth";
 import { getExhibitions } from "@/lib/data";
 
-export const metadata: Metadata = { title: "Expositions" };
+export const metadata: Metadata = { title: "Parcours" };
 
 export default async function Page() {
   const shows = await getExhibitions((await requireUser()).id);
   return (
     <>
-      <h1>Expositions</h1>
+      <h1>Parcours</h1>
+      <p className="lead">Vos expositions passées et en cours, pour votre page À propos. Les dates à venir se saisissent dans Agenda.</p>
       <div className="two">
         <Form action={addExhibition} clearOnSuccess>
           <div className="line">

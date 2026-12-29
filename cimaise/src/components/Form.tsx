@@ -33,9 +33,9 @@ export function Status() {
   return <div aria-live="polite">{state.error ? <p className="notice bad">{state.error}</p> : state.ok ? <p className="notice ok">{state.ok}</p> : null}</div>;
 }
 
-export function Submit({ children, className = "btn" }: { children: ReactNode; className?: string }) {
+export function Submit({ children, className = "btn", wait = "Un instant…" }: { children: ReactNode; className?: string; wait?: string }) {
   const { pending } = useContext(Ctx);
-  return <button className={className} disabled={pending}>{pending ? "Un instant…" : children}</button>;
+  return <button className={className} disabled={pending}>{pending ? wait : children}</button>;
 }
 
 type FieldProps = { label: string; name: string; hint?: ReactNode } & (

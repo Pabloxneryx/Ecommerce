@@ -3,7 +3,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ["pdfkit"],
   turbopack: { root: path.resolve(process.cwd()) },
+  outputFileTracingIncludes: { "/espace/portfolio": ["./assets/fonts/*.ttf"] },
   async headers() {
     return [
       {

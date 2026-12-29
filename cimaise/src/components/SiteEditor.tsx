@@ -31,6 +31,16 @@ export function SiteEditor({ site, works, portrait, address }: { site: Site; wor
           <Field label="Autre site" name="website" maxLength={300} defaultValue={site.website} placeholder="exemple.fr" />
           <Field label="Instagram" name="instagram" maxLength={80} defaultValue={site.instagram} placeholder="@votrenom" />
         </div>
+        <Field label="Vidéo de présentation (facultatif)" name="video_url" maxLength={300} defaultValue={site.video_url} placeholder="Lien YouTube ou Vimeo" hint="Visite d'atelier, entretien. Affichée sur la page À propos." />
+        <details className="tune" open={site.english || undefined}>
+          <summary>Version anglaise</summary>
+          <div className="col">
+            <label className="check"><input type="checkbox" name="english" defaultChecked={site.english} /> <span>Proposer mon site en anglais. Les menus sont traduits ; un texte laissé vide s&apos;affiche en français.</span></label>
+            <Field label="Phrase d'accueil en anglais" name="tagline_en" maxLength={160} defaultValue={site.tagline_en} />
+            <Field as="textarea" label="Biographie en anglais" name="bio_en" rows={5} maxLength={5000} defaultValue={site.bio_en} />
+            <Field as="textarea" label="Démarche en anglais" name="statement_en" rows={5} maxLength={5000} defaultValue={site.statement_en} />
+          </div>
+        </details>
         <div className="save"><Status /><Submit>Enregistrer</Submit></div>
       </div>
       <div className="editor-view">

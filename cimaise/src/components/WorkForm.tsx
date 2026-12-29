@@ -30,6 +30,16 @@ export function WorkForm({ work, series }: { work?: Work; series: string[] }) {
           <Field label="Prix en euros (facultatif)" name="price" inputMode="decimal" defaultValue={work?.price_cents == null ? "" : fr(work.price_cents / 100)} hint="Affiché seulement si l'œuvre est disponible." />
         </div>
         <Field as="textarea" label="Texte (facultatif)" name="description" rows={6} maxLength={4000} defaultValue={work?.description} />
+        <Field label="Vidéo (facultatif)" name="video_url" maxLength={300} defaultValue={work?.video_url} placeholder="Lien YouTube ou Vimeo" />
+        <details className="tune" open={Boolean(work?.title_en || work?.technique_en || work?.description_en) || undefined}>
+          <summary>Version anglaise</summary>
+          <div className="col">
+            <p className="fine">Un champ vide affiche le texte français. La version anglaise s&apos;active dans Apparence et textes.</p>
+            <Field label="Titre en anglais" name="title_en" maxLength={160} defaultValue={work?.title_en} />
+            <Field label="Technique en anglais" name="technique_en" maxLength={160} defaultValue={work?.technique_en} placeholder="Oil on canvas" />
+            <Field as="textarea" label="Texte en anglais" name="description_en" rows={5} maxLength={4000} defaultValue={work?.description_en} />
+          </div>
+        </details>
         <label className="check"><input type="checkbox" name="visible" defaultChecked={work?.visible ?? true} /> Montrer sur mon site</label>
         <Status />
         <Submit>{work ? "Enregistrer" : "Accrocher l'œuvre"}</Submit>

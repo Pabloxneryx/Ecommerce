@@ -1,3 +1,4 @@
+import type { Lang } from "./i18n";
 import type { Look } from "./themes";
 
 // Listes partagées entre serveur et navigateur.
@@ -21,6 +22,10 @@ export type Work = {
   price_cents: number | null;
   status: Status;
   visible: boolean;
+  video_url: string;
+  title_en: string;
+  technique_en: string;
+  description_en: string;
   images: (Pic & { id: string })[];
 };
 export type SiteFace = Look & { slug: string; name: string; tagline: string; discipline: string; city: string };
@@ -38,9 +43,9 @@ export function slugError(s: string) {
 }
 
 export const workPath = (w: { id: number; title: string }) => `/oeuvre/${[slugify(w.title), w.id].filter(Boolean).join("-")}`;
-export const formatPrice = (cents: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
-export function formatSize(w: Pick<Work, "height" | "width" | "depth">) {
-  const d = [w.height, w.width, w.depth].filter((n) => n != null).map((n) => n.toLocaleString("fr-FR"));
+export const formatPrice = (cents: number, lang: Lang = "fr") => new Intl.NumberFormat(lang === "en" ? "en-GB" : "fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
+export function formatSize(w: Pick<Work, "height" | "width" | "depth">, lang: Lang = "fr") {
+  const d = [w.height, w.width, w.depth].filter((n) => n != null).map((n) => n.toLocaleString(lang === "en" ? "en-GB" : "fr-FR"));
   return d.length ? `${d.join("\u00a0×\u00a0")}\u00a0cm` : "";
 }
 export const formatDate = (d: Date) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" }).format(d);

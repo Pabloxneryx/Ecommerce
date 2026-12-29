@@ -38,6 +38,18 @@ Un site est masqué 30 jours après la fin de cotisation, sans rien effacer (fon
 | Comptes et sessions | `src/lib/auth.ts`, `src/actions/account.ts` |
 | Tables | `scripts/schema.sql` |
 
+## Fonctions de l'espace artiste et de l'association
+
+- **Actualités** (`posts`) : la page n'apparaît sur le site qu'à la première publication ou date à venir. Une actualité peut être envoyée une seule fois aux abonnés.
+- **Abonnés** (`followers`) : adresse confirmée par bouton, désinscription dans chaque message. Le formulaire est absent en production tant que les e-mails ne sont pas configurés.
+- **Agenda** (`events`) : dates de l'artiste, sur son site et sur `/agenda`. Un administrateur peut publier au nom de l'association.
+- **Expositions collectives** (`collectives`) : composées dans `/composer` (administrateurs), publiées sous `/expositions`. Une œuvre en sort d'elle-même si le site de l'artiste n'est plus public.
+- **Imprimer** : cartels avec QR code (feuille de style d'impression) et portfolio PDF (`pdfkit`, police dans `assets/fonts`, licence OFL).
+- **Vidéos** : YouTube et Vimeo seulement, rien n'est chargé chez eux avant le clic.
+- **Statistiques** (`views`) : pages vues par jour, sans cookie. Les robots et l'artiste connecté ne comptent pas.
+- **Anglais** : `/en` devant chaque page du site, voir `src/proxy.ts` et `src/lib/i18n.ts`. Les textes non traduits s'affichent en français ; séries, agenda et actualités gardent leur langue d'origine.
+- **Relances de cotisation** : `/api/cron`, appelé chaque matin par Vercel (`vercel.json`) si `CRON_SECRET` est défini. Relances à 30 jours, à 7 jours, après la fin, puis avant le masquage du site. Rien n'est envoyé ni noté sans configuration e-mail.
+
 ## Mise en ligne
 
 - **Vercel** : nouveau projet avec `cimaise` comme *Root Directory*, et les variables de `.env.example`. Avec Neon, prenez l'adresse *pooled*.
@@ -48,7 +60,7 @@ Un site est masqué 30 jours après la fin de cotisation, sans rien effacer (fon
   4. Tout sous-domaine déjà utilisé par l'association doit figurer dans la liste `RESERVED` de `src/lib/options.ts`.
 
   Sans `ROOT_DOMAIN`, les sites sont en `/a/leamartin`.
-- **E-mails** : sans `RESEND_API_KEY`, ni lien de mot de passe oublié ni alerte de message ne partent en production. Les messages restent lisibles dans l'espace artiste.
+- **E-mails** : sans `RESEND_API_KEY`, ni lien de mot de passe oublié, ni alerte de message, ni relance, ni envoi aux abonnés ne partent en production. Vérifiez la limite d'envoi quotidienne de votre offre Resend avant de grands envois. Les messages restent lisibles dans l'espace artiste.
 - **Avant l'ouverture** : complétez et faites relire les pages légales, puis retirez `NOINDEX`.
 
 ## Images

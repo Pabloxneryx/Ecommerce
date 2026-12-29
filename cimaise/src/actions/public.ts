@@ -1,13 +1,52 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { allow, clientKey, requireAdmin } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { allow, clientKey, newToken, requireAdmin, sha256 } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { q } from "@/lib/db";
 import { reader, type FormState } from "@/lib/form";
-import { sendMail } from "@/lib/mail";
+import { say } from "@/lib/i18n";
+import { mailWorks, sendMail } from "@/lib/mail";
 
-export async function sendMessage(_: FormState, f: FormData): Promise<FormState> {
+/** Traduit la réponse d'un formulaire affiché sur un site en anglais. */
+function inLang(s: FormState, f: FormData): FormState {
+  const lang = f.get("lang") === "en" ? "en" : "fr";
+  return { ok: s.ok && say(s.ok, lang), error: s.error && say(s.error, lang), fields: s.fields && Object.fromEntries(Object.entries(s.fields).map(([k, v]) => [k, say(v, lang)])) };
+}
+
+export const sendMessage = async (_: FormState, f: FormData) => inLang(await message(f), f);
+export const follow = async (_: FormState, f: FormData) => inLang(await subscribe(f), f);
+
+async function subscribe(f: FormData): Promise<FormState> {
+  const r = reader(f);
+  const email = r.email();
+  const failed = r.fail();
+  if (failed) return failed;
+  const ok = { ok: "Presque fini : ouvrez le lien que nous venons de vous envoyer par e-mail." };
+  if (r.raw("site_web")) return ok;
+  if (!mailWorks) return { error: "L'abonnement est indisponible pour le moment." };
+  if (!(await allow(`suivre:${await clientKey()}`, 10, 60)) || !(await allow(`suivre:${sha256(email)}`, 5, 60))) return { error: "Trop de demandes. Réessayez dans une heure." };
+  const [row] = await q<{ token: string; confirmed: boolean; name: string }>(
+    `insert into followers (user_id, email, token) select user_id, $2, $3 from sites where slug = $1 and site_public(user_id)
+     on conflict (user_id, email) do update set email = excluded.email
+     returning token, confirmed, (select name from sites s where s.user_id = followers.user_id) as name`, [r.raw("slug"), email, newToken()]);
+  // Même réponse si la personne est déjà abonnée : on ne révèle pas qui suit qui.
+  if (row && !row.confirmed) await sendMail(email, `Confirmez votre abonnement à ${row.name}`, `Bonjour,\n\nPour recevoir les actualités de ${row.name}, confirmez votre adresse ici :\n${config.url}/suivre?jeton=${row.token}\n\nSi vous n'avez rien demandé, ignorez ce message : vous ne recevrez rien d'autre.`);
+  return ok;
+}
+
+export async function confirmFollow(f: FormData) {
+  await q("update followers set confirmed = true where token = $1", [String(f.get("jeton"))]);
+  redirect("/suivre?etat=confirme");
+}
+
+export async function unfollow(f: FormData) {
+  await q("delete from followers where token = $1", [String(f.get("jeton"))]);
+  redirect("/suivre?etat=fini");
+}
+
+async function message(f: FormData): Promise<FormState> {
   const r = reader(f);
   const name = r.text("name", 100, "Indiquez votre nom.");
   const email = r.email();

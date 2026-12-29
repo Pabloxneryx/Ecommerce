@@ -70,8 +70,8 @@ export async function allow(key: string, max: number, minutes: number) {
   return r.count <= max;
 }
 
-/** Empreinte de l'adresse IP : on ne conserve jamais l'adresse elle-même en clair. */
+/** Empreinte de l'adresse IP, salée et différente chaque jour : l'adresse elle-même n'est jamais enregistrée. */
 export async function clientKey() {
   const h = await headers();
-  return sha256(h.get("x-forwarded-for")?.split(",")[0].trim() || "local").slice(0, 24);
+  return crypto.createHmac("sha256", process.env.DATABASE_URL ?? "").update(`${new Date().toISOString().slice(0, 10)} ${h.get("x-forwarded-for")?.split(",")[0].trim() || "local"}`).digest("hex").slice(0, 24);
 }

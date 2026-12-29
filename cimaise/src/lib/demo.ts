@@ -2,7 +2,7 @@ import type { Work } from "./options";
 
 // Œuvres d'illustration de la page d'accueil (fichiers dans public/demo).
 const w = (id: number, file: string, width: number, height: number, title: string, technique: string, h: number, l: number, year: string, status: Work["status"], price: number | null): Work => ({
-  id, title, technique, year, height: h, width: l, depth: null, series: "", description: "", price_cents: price, status, visible: true,
+  id, title, technique, year, height: h, width: l, depth: null, series: "", description: "", video_url: "", title_en: "", technique_en: "", description_en: "", price_cents: price, status, visible: true,
   images: [{ id: file, src: `/demo/${file}-m.jpg`, large: `/demo/${file}-l.jpg`, width, height }],
 });
 export const demoWorks: Work[] = [
