@@ -32,6 +32,7 @@ export default async function Layout({ children }: LayoutProps<"/">) {
             <Link href="/oeuvres">Œuvres</Link>
             <Link href="/expositions">Expositions</Link>
             <Link href="/agenda">Agenda</Link>
+            <Link href="/certificat">Vérifier un certificat</Link>
             <Link href="/signaler">Signaler un contenu</Link>
             <Link href="/legal/conditions">Conditions d&apos;utilisation</Link>
             <Link href="/legal/confidentialite">Confidentialité</Link>

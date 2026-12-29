@@ -217,3 +217,10 @@ summary { cursor: pointer; font-weight: 600; font-size: 1.1rem; padding: 14px 0;
 .mark { width: 32mm; height: auto; align-self: end; } .cartel.off .mark { opacity: .3; }
 @media print { .cartel { grid-template-rows: 1fr auto; } }
 @media (forced-colors: active) { .logo { forced-color-adjust: none; background: CanvasText; } }
+
+.revoked { opacity: .65; } .revoked strong { text-decoration: line-through; }
+.cert img { width: 100%; height: auto; max-height: 620px; object-fit: contain; object-position: top; }
+.cert dl { margin: 0 0 24px; } .cert dl div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.cert dt { color: var(--soft); } .cert dd { margin: 0; overflow-wrap: anywhere; }
+.two.cert { margin-top: 28px; } .cert img { object-position: left top; }
+.space-nav nav { column-gap: 21px; }

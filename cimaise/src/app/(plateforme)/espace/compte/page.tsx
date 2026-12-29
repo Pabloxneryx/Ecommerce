@@ -24,7 +24,7 @@ export default async function Page() {
         </section>
         <section>
           <h2>Supprimer le compte</h2>
-          <p>Votre site, vos œuvres, vos images et vos messages seront effacés. C&apos;est définitif.</p>
+          <p>Votre site, vos œuvres, vos images, vos messages et vos certificats seront effacés. C&apos;est définitif. Les certificats déjà signés gardent leur valeur, mais leur QR code ne mènera plus à rien.</p>
           <Form action={deleteAccount}>
             <Field label="Mot de passe" name="confirm" type="password" required autoComplete="current-password" />
             <Status />

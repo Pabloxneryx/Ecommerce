@@ -1,17 +1,18 @@
 "use server";
 
+import crypto from "node:crypto";
 import type { PoolClient } from "pg";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { q, tx, uniqueViolation } from "@/lib/db";
 import { reader, type FormState } from "@/lib/form";
-import { getOwnSite } from "@/lib/data";
+import { getOwnSite, getWork } from "@/lib/data";
 import { EVENT_KINDS } from "@/lib/i18n";
 import { mailWorks, sendMails } from "@/lib/mail";
 import { siteUrl, config } from "@/lib/config";
 import { parseVideo } from "@/lib/video";
-import { DISCIPLINES, has, slugError, STATUSES } from "@/lib/options";
+import { DISCIPLINES, formatSize, has, slugError, STATUSES } from "@/lib/options";
 import { CADRES, ENTETES, FONTS, LAYOUTS, PALETTES } from "@/lib/themes";
 
 const MAX_WORKS = 200;
@@ -292,5 +293,48 @@ export async function addEvent(_: FormState, f: FormData): Promise<FormState> {
 export async function deleteEvent(f: FormData) {
   const u = await requireUser();
   await q("delete from events where id = $1 and (user_id = $2 or (user_id is null and $3))", [Number(f.get("id")) || 0, u.id, u.is_admin]);
+  refresh();
+}
+
+const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // Sans I, O, 0 ni 1, qui se confondent.
+const newCode = () => Array.from({ length: 12 }, (_, i) => (i && i % 4 === 0 ? "-" : "") + LETTERS[crypto.randomInt(32)]).join("");
+
+export async function issueCertificate(_: FormState, f: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const r = reader(f);
+  const [work, site] = await Promise.all([getWork(u.id, Number(r.raw("work")), true), getOwnSite(u.id)]);
+  if (!work) r.errors.work = "Choisissez une œuvre.";
+  const artist = r.text("artist", 120, "Indiquez votre nom.");
+  const edition = r.text("edition", 40);
+  const signature = r.text("signature", 120);
+  const owner = r.text("owner", 120);
+  const place = r.text("place", 80, "Indiquez le lieu.");
+  const issued = r.raw("issued");
+  if (!realDay(issued)) r.errors.issued = "Indiquez une date valide.";
+  const failed = r.fail();
+  if (failed) return failed;
+  if (!site.active || site.suspended) return { error: "Vous pourrez établir de nouveaux certificats quand votre site sera de nouveau actif." };
+
+  const taken = await q<{ edition: string }>("select edition from certificates where artwork_id = $1 and revoked_at is null", [work!.id]);
+  if (taken.some((c) => c.edition.toLowerCase() === edition.toLowerCase())) return { error: "Vérifiez les champs signalés.", fields: { edition: edition ? "Cet exemplaire a déjà un certificat. Annulez-le d'abord pour le remplacer." : "Cette œuvre a déjà un certificat. Annulez-le d'abord, ou indiquez un numéro d'exemplaire." } };
+  if (taken.some((c) => !c.edition !== !edition)) return { error: "Vérifiez les champs signalés.", fields: { edition: edition ? "Cette œuvre a déjà un certificat de pièce unique." : "D'autres exemplaires ont un certificat : indiquez le numéro de celui-ci." } };
+  try {
+    const [row] = await q<{ id: number }>(
+      `insert into certificates (code, user_id, artwork_id, artist, title, technique, size, year, edition, signature, owner, place, issued, image)
+       select $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::date, (select medium from images where artwork_id = $3 order by position limit 1)
+       where (select count(*) from certificates where user_id = $2) < 2000 returning id`,
+      [newCode(), u.id, work!.id, artist, work!.title, work!.technique, formatSize(work!), String(work!.year ?? ""), edition, signature, owner, place, issued]);
+    if (!row) return { error: "Vous avez déjà 2 000 certificats, le maximum." };
+  } catch (e) {
+    if (uniqueViolation(e) === "certificates_edition_key") return { error: "Cet exemplaire vient de recevoir un certificat." };
+    throw e;
+  }
+  refresh();
+  return { ok: "Certificat établi. Téléchargez-le, imprimez-le et signez-le à la main." };
+}
+
+export async function revokeCertificate(f: FormData) {
+  const u = await requireUser();
+  await q("update certificates set revoked_at = now() where id = $1 and user_id = $2 and revoked_at is null", [Number(f.get("id")) || 0, u.id]);
   refresh();
 }

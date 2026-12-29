@@ -1,19 +1,12 @@
-import path from "node:path";
-import { Readable } from "node:stream";
-import PDFDocument from "pdfkit";
 import { workDeal, workMeta } from "@/components/SiteView";
 import { getUser } from "@/lib/auth";
 import { siteUrl } from "@/lib/config";
 import { getExhibitions, getOwnSite, getWorks } from "@/lib/data";
 import { q } from "@/lib/db";
 import { workPath } from "@/lib/options";
+import { clean, H, LOGO, M, newPdf, pen, sendPdf, W } from "@/lib/pdf";
 
 export const maxDuration = 60;
-
-const FONT = path.join(process.cwd(), "assets/fonts/HankenGrotesk_400Regular.ttf");
-const BOLD = path.join(process.cwd(), "assets/fonts/HankenGrotesk_700Bold.ttf");
-const LOGO = path.join(process.cwd(), "public/logo.png");
-const W = 595.28, H = 841.89, M = 56, INK = "#191616", SOFT = "#6b6464";
 
 export async function GET(request: Request) {
   const user = await getUser();
@@ -22,10 +15,9 @@ export async function GET(request: Request) {
   const url = siteUrl(site.slug);
   const image = async (id: string) => (await q<{ large: Buffer }>("select large from images where id = $1", [id]))[0]?.large;
 
-  const doc = new PDFDocument({ size: "A4", margin: M, font: FONT, info: { Title: `${site.name}, portfolio`, Author: site.name }, lang: "fr-FR" });
-  // La police n'a pas d'espace fine insécable (utilisée dans « 1 800 € »).
+  const doc = newPdf(`${site.name}, portfolio`, site.name);
   const text = (s: string, size: number, o: { bold?: boolean; soft?: boolean; gap?: number; link?: string } = {}) =>
-    doc.font(o.bold ? BOLD : FONT).fontSize(size).fillColor(o.soft ? SOFT : INK).text(s.replace(/\u202f/g, "\u00a0"), { width: W - 2 * M, lineGap: size * 0.3, paragraphGap: o.gap ?? 6, link: o.link });
+    pen(doc, size, o).text(clean(s), { width: W - 2 * M, lineGap: size * 0.3, paragraphGap: o.gap ?? 6, link: o.link });
 
   // Logo de l'association : grand sur la couverture, discret au bas des autres pages.
   const logo = (width: number, y: number) => doc.image(LOGO, W - M - width, y, { width });
@@ -71,7 +63,5 @@ export async function GET(request: Request) {
     doc.end();
   };
   draw().catch((e) => doc.destroy(e));
-  return new Response(Readable.toWeb(doc as unknown as Readable) as ReadableStream, {
-    headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="portfolio-${site.slug}.pdf"`, "cache-control": "private, no-store" },
-  });
+  return sendPdf(doc, `portfolio-${site.slug}`);
 }

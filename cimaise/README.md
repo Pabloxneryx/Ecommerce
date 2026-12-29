@@ -46,6 +46,7 @@ Un site est masqué 30 jours après la fin de cotisation, sans rien effacer (fon
 - **Agenda** (`events`) : dates de l'artiste, sur son site et sur `/agenda`. Un administrateur peut publier au nom de l'association.
 - **Expositions collectives** (`collectives`) : composées dans `/composer` (administrateurs), publiées sous `/expositions`. Une œuvre en sort d'elle-même si le site de l'artiste n'est plus public.
 - **Imprimer** : cartels avec QR code (feuille de style d'impression) et portfolio PDF (`pdfkit`, police dans `assets/fonts`, licence OFL).
+- **Certificats d'authenticité** (`certificates`) : PDF à signer, contenu figé à l'émission, un seul certificat valable par exemplaire. `/certificat/[code]` permet la vérification publique, sans le nom de l'acquéreur, même si le site n'est plus en ligne. `APP_URL` est imprimée dans les QR codes : fixez l'adresse définitive avant d'en émettre.
 - **Vidéos** : YouTube et Vimeo seulement, rien n'est chargé chez eux avant le clic.
 - **Statistiques** (`views`) : pages vues par jour, sans cookie. Les robots et l'artiste connecté ne comptent pas.
 - **Anglais** : `/en` devant chaque page du site, voir `src/proxy.ts` et `src/lib/i18n.ts`. Les textes non traduits s'affichent en français ; séries, agenda et actualités gardent leur langue d'origine.

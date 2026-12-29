@@ -56,6 +56,7 @@ export default async function Home() {
           <div><dt>Les demandes au même endroit</dt><dd>Chaque message arrive avec l&apos;œuvre concernée. Votre e-mail reste caché.</dd></div>
           <div><dt>Actualités et agenda</dt><dd>La vie de l&apos;atelier sur votre site, et vos dates dans l&apos;agenda commun. Les visiteurs peuvent vous suivre par e-mail.</dd></div>
           <div><dt>Cartels et portfolio à imprimer</dt><dd>Une étiquette par œuvre avec son QR code, et un dossier d&apos;artiste en PDF.</dd></div>
+          <div><dt>Certificats d&apos;authenticité</dt><dd>Un PDF à signer pour chaque œuvre vendue, avec un QR code qui permet de le vérifier.</dd></div>
           <div><dt>Français et anglais</dt><dd>Une seconde version de votre site pour les galeries et collectionneurs étrangers.</dd></div>
           <div><dt>Une place dans la galerie commune</dt><dd>Vos œuvres publiées apparaissent dans les pages Artistes et Œuvres, et peuvent rejoindre une exposition collective.</dd></div>
           <div><dt>Un brouillon tant qu&apos;il le faut</dt><dd>Personne ne voit votre site avant que vous ne le mettiez en ligne.</dd></div>

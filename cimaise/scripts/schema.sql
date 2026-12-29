@@ -225,3 +225,26 @@ create table if not exists reminders (
 -- Un site visible du public.
 create or replace function site_public(uid uuid) returns boolean language sql stable
   as $$ select exists (select 1 from sites where user_id = uid and published and not suspended and member_active(uid)) $$;
+
+-- Certificats d'authenticité. Le contenu est recopié à l'émission : modifier ou supprimer l'œuvre n'y change rien.
+create table if not exists certificates (
+  id serial primary key,
+  code text not null unique,
+  user_id uuid not null references users(id) on delete cascade,
+  artwork_id integer references artworks(id) on delete set null,
+  artist text not null,
+  title text not null,
+  technique text not null,
+  size text not null,
+  year text not null,
+  edition text not null,
+  signature text not null,
+  owner text not null,
+  place text not null,
+  issued date not null,
+  image bytea,
+  revoked_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists certificates_user_idx on certificates(user_id, id desc);
+create unique index if not exists certificates_edition_key on certificates(artwork_id, lower(edition)) where revoked_at is null;
