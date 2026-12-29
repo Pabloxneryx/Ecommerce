@@ -16,7 +16,7 @@ export function SiteEditor({ site, works, portrait, address }: { site: Site; wor
   return (
     <Form action={saveSite} className="editor">
       <div className="col">
-        <LookPicker look={s} onChange={(look) => setS({ ...s, ...look })} />
+        <LookPicker works={works} look={s} onChange={(look) => setS({ ...s, ...look })} />
         <Field label="Nom d'artiste" required maxLength={80} {...bind("name")} />
         <Field label="Phrase d'accueil" maxLength={160} hint="Une phrase en haut de votre site." {...bind("tagline")} />
         <div className="line">

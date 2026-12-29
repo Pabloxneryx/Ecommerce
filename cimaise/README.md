@@ -31,7 +31,8 @@ Un site est masqué 30 jours après la fin de cotisation, sans rien effacer (fon
 | Quoi | Où |
 | --- | --- |
 | Nom, adresse, mentions légales | `src/lib/config.ts`, `src/app/(plateforme)/legal` |
-| Disciplines, accrochages, couleurs de mur, caractères | `src/lib/options.ts`, `src/app/site.css` |
+| Thèmes, accrochages, couleurs, caractères, cadres | `src/lib/themes.ts` (un thème = une ligne), `src/app/site.css` |
+| Disciplines, états des œuvres | `src/lib/options.ts` |
 | Rendu des sites d'artistes (public, aperçu, démo) | `src/components/SiteView.tsx`, `src/app/a/[slug]` |
 | Espace artiste | `src/app/(plateforme)/espace`, `src/actions/studio.ts` |
 | Comptes et sessions | `src/lib/auth.ts`, `src/actions/account.ts` |

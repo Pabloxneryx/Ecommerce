@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { q, tx, uniqueViolation } from "@/lib/db";
 import { reader, type FormState } from "@/lib/form";
-import { DISCIPLINES, FONTS, has, LAYOUTS, PALETTES, slugError, STATUSES } from "@/lib/options";
+import { DISCIPLINES, has, slugError, STATUSES } from "@/lib/options";
+import { CADRES, ENTETES, FONTS, LAYOUTS, PALETTES } from "@/lib/themes";
 
 const MAX_WORKS = 200;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -113,18 +114,18 @@ export async function saveSite(_: FormState, f: FormData): Promise<FormState> {
   }
   const instagram = r.raw("instagram").replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?].*$/, "");
   if (instagram && !/^[\w.]{1,30}$/.test(instagram)) r.errors.instagram = "Identifiant invalide.";
-  const [layout, palette, font] = ["layout", "palette", "font"].map(r.raw);
-  if (!has(LAYOUTS, layout) || !has(PALETTES, palette) || !has(FONTS, font)) return { error: "Choix de mise en page invalide." };
+  const [layout, palette, font, cadre, entete] = ["layout", "palette", "font", "cadre", "entete"].map(r.raw);
+  if (!has(LAYOUTS, layout) || !has(PALETTES, palette) || !has(FONTS, font) || !has(CADRES, cadre) || !has(ENTETES, entete)) return { error: "Choix de mise en page invalide." };
   const failed = r.fail();
   if (failed) return failed;
 
   const portrait = imageIds(f)[0] ?? null;
   try {
     await q(
-      `update sites set name=$2, slug=$3, discipline=$4, city=$5, tagline=$6, bio=$7, statement=$8, website=$9, instagram=$10, layout=$11, palette=$12, font=$13,
+      `update sites set name=$2, slug=$3, discipline=$4, city=$5, tagline=$6, bio=$7, statement=$8, website=$9, instagram=$10, layout=$11, palette=$12, font=$13, cadre=$15, entete=$16,
          portrait_id=(select id from images where id=$14 and user_id=$1 and artwork_id is null)
        where user_id=$1`,
-      [u.id, name, slug, discipline, city, tagline, bio, statement, website, instagram, layout, palette, font, portrait]);
+      [u.id, name, slug, discipline, city, tagline, bio, statement, website, instagram, layout, palette, font, portrait, cadre, entete]);
   } catch (e) {
     if (uniqueViolation(e) === "sites_slug_key") return { error: "Vérifiez les champs signalés.", fields: { slug: "Cette adresse est déjà prise." } };
     throw e;

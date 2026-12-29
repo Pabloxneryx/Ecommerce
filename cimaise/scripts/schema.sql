@@ -130,3 +130,6 @@ create or replace function covered(paid_until date) returns boolean language sql
 
 create or replace function member_active(uid uuid) returns boolean language sql stable
   as $$ select exists (select 1 from users where id = uid and is_admin) or exists (select 1 from members m where m.user_id = uid and covered(m.paid_until)) $$;
+
+alter table sites add column if not exists cadre text not null default 'ombre';
+alter table sites add column if not exists entete text not null default 'ligne';

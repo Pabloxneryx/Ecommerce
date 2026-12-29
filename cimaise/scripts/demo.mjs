@@ -22,7 +22,7 @@ const artists = [
     shows: [[2025, "Heures pleines", "Galerie du Quai", "Sète", "personnelle"], [2023, "Paysages du Sud", "Espace des Halles", "Montpellier", "collective"]],
   },
   {
-    site: { slug: "tomas-keriven", name: "Tomas Keriven", discipline: "Gravure et estampe", city: "Douarnenez", tagline: "Eaux-fortes et relevés imaginaires.", layout: "cartel", palette: "blanc", font: "garamond",
+    site: { slug: "tomas-keriven", name: "Tomas Keriven", discipline: "Gravure et estampe", city: "Douarnenez", tagline: "Eaux-fortes et relevés imaginaires.", layout: "cartel", palette: "blanc", font: "garamond", cadre: "noir",
       bio: "Tomas Keriven grave et tire ses planches à Douarnenez.\n\nArtiste fictif créé pour la démonstration.", statement: "Chaque planche est la carte d'un lieu où je ne suis pas allé." },
     works: [
       ["tomas-1", 1600, 1200, "Relevé nº 4", "2024", "Eau-forte, 30 exemplaires", 30, 40, "Relevés", 24000, "disponible", ""],
@@ -51,8 +51,8 @@ for (const { site: s, works, shows } of artists) {
   await db.query("begin");
   const { rows: [u] } = await db.query("insert into users (email, password_hash) values ($1, $2) on conflict do nothing returning id", [`${s.slug}@demo.invalid`, hash]);
   if (!u) { await db.query("rollback"); console.log(`${s.name} existe déjà.`); continue; }
-  await db.query("insert into sites (user_id, slug, name, discipline, city, tagline, layout, palette, font, bio, statement, published) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true)",
-    [u.id, s.slug, s.name, s.discipline, s.city, s.tagline, s.layout, s.palette, s.font, s.bio, s.statement]);
+  await db.query("insert into sites (user_id, slug, name, discipline, city, tagline, layout, palette, font, bio, statement, cadre, entete, published) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,true)",
+    [u.id, s.slug, s.name, s.discipline, s.city, s.tagline, s.layout, s.palette, s.font, s.bio, s.statement, s.cadre ?? "ombre", s.entete ?? "ligne"]);
   await db.query("insert into members (name, email, paid_until, code, user_id) values ($1, $2, current_date + 365, $3, $4) on conflict (email) do update set user_id = excluded.user_id", [s.name, `${s.slug}@demo.invalid`, crypto.randomBytes(12).toString("base64url"), u.id]);
   for (const [i, [img, w, h, ...v]] of works.entries()) {
     const { rows: [a] } = await db.query("insert into artworks (user_id, position, title, year, technique, height, width, series, price_cents, status, description) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id", [u.id, i + 1, ...v]);

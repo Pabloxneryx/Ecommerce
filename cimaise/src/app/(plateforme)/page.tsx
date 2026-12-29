@@ -5,13 +5,14 @@ import { config } from "@/lib/config";
 import { exploreArtists } from "@/lib/data";
 import { demoWorks } from "@/lib/demo";
 import { formatSize } from "@/lib/options";
+import { THEMES } from "@/lib/themes";
 
 const FAQ: [string, string][] = [
   ["Qui peut créer un site ?", `Les adhérents de ${config.association} à jour de cotisation. L'association vous envoie une invitation personnelle, qui sert à ouvrir votre compte.`],
   ["Combien ça coûte ?", "Rien de plus que votre cotisation : le site est gratuit pour les adhérents, sans carte bancaire et sans commission sur vos ventes."],
   ["Que devient mon site si ma cotisation se termine ?", "Il reste en ligne 30 jours, le temps de renouveler. Ensuite il est masqué au public, mais rien n'est effacé : il revient dès que l'association enregistre votre renouvellement."],
   ["Est-ce que je garde mes droits ?", "Oui. Vous restez propriétaire de vos œuvres et de vos images. Vous nous autorisez seulement à les afficher sur votre site et dans les pages Artistes et Œuvres, tant qu'elles sont en ligne."],
-  ["Faut-il savoir faire un site ?", "Non. Vous remplissez une fiche par œuvre et vous choisissez un accrochage, une couleur de mur et des caractères. L'aperçu se met à jour pendant que vous réglez."],
+  ["Faut-il savoir faire un site ?", "Non. Vous remplissez une fiche par œuvre et vous choisissez un thème, que vous pouvez ensuite ajuster. L'aperçu se met à jour pendant que vous réglez."],
   ["Puis-je vendre mes œuvres ?", "Vous pouvez afficher un prix et un état : disponible, réservée, vendue ou hors vente. Les personnes intéressées vous écrivent depuis la fiche, et la vente se conclut directement entre vous."],
   ["Quelles images envoyer ?", "Des photos JPEG ou PNG, même lourdes : elles sont réduites à 2000 pixels avant l'envoi, et leurs données de localisation sont retirées."],
   ["Et si je veux partir ?", "Vous mettez votre site hors ligne en un clic. La suppression du compte efface vos œuvres, vos images et vos messages."],
@@ -41,8 +42,8 @@ export default async function Home() {
       </section>
 
       <section className="wrap band">
-        <h2>Essayez l&apos;accrochage</h2>
-        <p className="lead">Les mêmes œuvres, une autre salle. Ces réglages sont ceux de votre futur site ; Camille Aubrac et ses œuvres sont fictives.</p>
+        <h2>Essayez les thèmes</h2>
+        <p className="lead">{THEMES.length} thèmes pour les mêmes œuvres, et chacun se règle à votre goût. Ce sont ceux de votre futur site ; Camille Aubrac et ses œuvres sont fictives.</p>
         <LookDemo />
       </section>
 

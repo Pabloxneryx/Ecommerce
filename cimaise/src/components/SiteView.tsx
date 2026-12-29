@@ -1,13 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { formatPrice, formatSize, PALETTES, STATUSES, workPath, type SiteFace, type Work } from "@/lib/options";
+import { formatPrice, formatSize, STATUSES, workPath, type SiteFace, type Work } from "@/lib/options";
+import { PALETTES } from "@/lib/themes";
 
 // Composants sans accès serveur : ils servent aux sites publics, à l'aperçu de l'éditeur et à la démo de l'accueil.
 
 export function SiteFrame({ site, base, children, footer, preview }: { preview?: boolean; site: SiteFace; base: string; children: ReactNode; footer?: ReactNode }) {
   const p = PALETTES[site.palette];
   return (
-    <div className={`site font-${site.font}`} style={{ "--bg": p.bg, "--ink": p.ink } as React.CSSProperties}>
+    <div className={`site font-${site.font} cadre-${site.cadre} tete-${site.entete}`} style={{ "--bg": p.bg, "--ink": p.ink } as React.CSSProperties}>
       <div className="site-in">
         <header className="site-head">
           <Link prefetch={preview ? false : undefined} href={base || "/"} className="site-name">{site.name}</Link>
@@ -23,6 +24,8 @@ export function SiteFrame({ site, base, children, footer, preview }: { preview?:
     </div>
   );
 }
+
+const SIZES: Partial<Record<SiteFace["layout"], string>> = { mosaique: "(min-width: 900px) 33vw, 50vw", grille: "(min-width: 900px) 33vw, 50vw", planche: "200px", index: "140px" };
 
 export const workMeta = (w: Work) => [w.technique, formatSize(w), w.year].filter(Boolean).join(", ");
 
@@ -61,7 +64,7 @@ export function SiteHome({ site, works, base, series = [], active = "", preview 
           return (
             <Link prefetch={preview ? false : undefined} key={w.id} href={base + workPath(w)} className="work">
               <figure style={{ "--r": img ? img.width / img.height : 1 } as React.CSSProperties}>
-                {img && <img src={img.src} srcSet={`${img.src} 800w, ${img.large} 2000w`} sizes={site.layout === "mosaique" ? "(min-width: 900px) 33vw, 50vw" : "(min-width: 900px) 60vw, 90vw"} width={img.width} height={img.height} alt={w.title} loading="lazy" />}
+                {img && <div className="pic"><img src={img.src} srcSet={`${img.src} 800w, ${img.large} 2000w`} sizes={SIZES[site.layout] ?? "(min-width: 900px) 60vw, 90vw"} width={img.width} height={img.height} alt={w.title} loading="lazy" /></div>}
                 <Cartel w={w} />
               </figure>
             </Link>
