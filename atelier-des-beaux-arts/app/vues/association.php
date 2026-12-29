@@ -1,12 +1,11 @@
 <section class="tete-page">
-  <h1>Un atelier au service de tous les publics</h1>
-  <?= epreuve(41, 9, 2, false, 'frise') ?>
+  <h1>L'association</h1>
+  <p class="chapo">Une association loi 1901 qui regroupe des artistes de toutes disciplines et facilite l'accès à la création, sous toutes ses formes et en tout lieu.</p>
 </section>
 
 <section class="colonnes">
   <h2>Notre projet</h2>
   <div class="texte">
-    <p class="chapo">L'Atelier des Beaux-Arts est une association loi 1901 qui regroupe des artistes de toutes disciplines. Son but : faciliter l'accès à la création artistique, sous toutes ses formes et en tout lieu.</p>
     <p>Nous faisons connaître la création, notamment celle des artistes émergents. Nous menons des actions d'initiation et d'éducation artistique. Nous transmettons les savoir-faire des arts, de l'artisanat et des métiers d'art. Et nous soutenons les artistes dans l'exercice de leur métier.</p>
     <p><a class="lien-fort" href="/actions">Voir nos actions</a></p>
   </div>
@@ -46,8 +45,8 @@
   </div>
 </section>
 
-<section class="appel rose">
-  <h2>Prendre part à l'aventure</h2>
+<section class="appel">
+  <h2>Nous rejoindre</h2>
   <p>Artiste ou sympathisant, votre adhésion fait vivre l'association.</p>
   <a class="bouton" href="/adherer">Adhérer</a>
 </section>

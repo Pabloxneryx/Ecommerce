@@ -6,6 +6,6 @@
   <h2>Hébergeur</h2>
   <p>OVH SAS, 2 rue Kellermann, 59100 Roubaix, France<br>Téléphone : 1007</p>
   <h2>Droits</h2>
-  <p>Les œuvres présentées appartiennent à leurs auteurs. Leur reproduction demande leur accord. Les compositions en trois encres sont générées par le site.</p>
-  <p>Polices Syne et Atkinson Hyperlegible, sous licence libre.</p>
+  <p>Les œuvres présentées appartiennent à leurs auteurs. Leur reproduction demande leur accord.</p>
+  <p>Image d'accueil : Auguste Rodin, tête monumentale de Pierre de Wissant, plâtre, The Cleveland Museum of Art, domaine public (CC0). Polices Cormorant Garamond et Hanken Grotesk, sous licence libre.</p>
 </section>

@@ -38,13 +38,6 @@ switch ($chemin) {
             'artistes' => lire('SELECT * FROM ada_adhesions WHERE publie = 1 ORDER BY id DESC LIMIT 4'),
         ]);
 
-    case '/epreuve':
-        $n = max(1, min(999, (int) ($_GET['n'] ?? 1)));
-        header('Content-Type: image/svg+xml; charset=UTF-8');
-        header('Cache-Control: public, max-age=86400');
-        echo str_replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ', epreuve($n));
-        exit;
-
     case '/association':
         page('association', ['titre' => "L'association", 'actif' => 'association', 'description' => "Atelier des Beaux-Arts, association loi 1901 à Montpellier : son projet, ses publics, son fonctionnement."]);
 

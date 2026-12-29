@@ -10,8 +10,8 @@ if (!config('helloasso_adhesion')) unset($moyens['helloasso']);
 $dis = array_filter((array) ($_POST['disciplines'] ?? []), 'is_string');
 ?>
 <section class="tete-page">
-  <h1>Adhérer à l'atelier</h1>
-  <?= epreuve(305, 9, 2, false, 'frise') ?>
+  <h1>Adhérer</h1>
+  <p class="chapo">L'adhésion est ouverte aux artistes comme aux sympathisants. Quelques minutes suffisent.</p>
 </section>
 
 <div class="adhesion">

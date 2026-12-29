@@ -9,7 +9,6 @@ ini_set('log_errors', '1');
 const DONNEES = __DIR__ . '/donnees';
 
 require __DIR__ . '/association.php';
-require __DIR__ . '/epreuve.php';
 
 function config(string $cle): mixed
 {

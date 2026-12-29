@@ -1,5 +1,4 @@
 <section class="simple">
-  <?= epreuve(random_int(1, 999), 6, 3, false) ?>
   <h1>Merci, votre demande est bien arrivée</h1>
   <?php if ($reglement === 'helloasso' && config('helloasso_adhesion')): ?>
   <p class="chapo">Dernière étape : réglez votre cotisation par carte sur HelloAsso.</p>

@@ -1,6 +1,6 @@
 <section class="tete-page">
-  <h1>Les artistes de l'atelier</h1>
-  <?= epreuve(212, 9, 2, false, 'frise') ?>
+  <h1>Les artistes</h1>
+  <p class="chapo">Les membres de l'association, leur travail et leurs liens.</p>
 </section>
 <section class="bloc">
   <?php if ($artistes): ?>
@@ -13,7 +13,7 @@
   <?php endif ?>
 </section>
 <?php if ($artistes): ?>
-<section class="appel rose">
+<section class="appel">
   <h2>Votre travail ici</h2>
   <p>Chaque artiste membre peut avoir sa page : une œuvre, une présentation, des liens.</p>
   <a class="bouton" href="/adherer?profil=artiste">Adhérer en tant qu'artiste</a>

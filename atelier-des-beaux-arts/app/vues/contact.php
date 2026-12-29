@@ -1,7 +1,7 @@
 <?php $sujet = ligne('sujet') ?: (($_GET['sujet'] ?? '') === 'projet' ? SUJETS[1] : ''); ?>
 <section class="tete-page">
-  <h1>Parlons-en</h1>
-  <?= epreuve(518, 9, 2, false, 'frise') ?>
+  <h1>Contact</h1>
+  <p class="chapo">Une question, un projet, une envie de participer ? Nous vous répondons par e-mail.</p>
 </section>
 <div class="adhesion">
 <aside class="avantages">
