@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // Point de départ commun au site, à la tâche planifiée et aux outils en ligne de commande.
 define('ROOT', dirname(__DIR__));
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 if (PHP_VERSION_ID < 80200) { http_response_code(503); exit('Ce site demande PHP 8.2 ou plus récent.'); }
 
 // Les erreurs vont dans un fichier hors du dossier public, jamais à l'écran.
@@ -16,4 +16,4 @@ mb_internal_encoding('UTF-8');
 ini_set('zend.exception_ignore_args', '1'); // Aucun mot de passe dans les traces d'erreur.
 
 require ROOT . '/vendor/autoload.php';
-foreach (['config', 'db', 'options', 'i18n', 'security', 'auth', 'form', 'mail', 'images', 'data', 'pdf', 'view', 'cms', 'maintenance', 'http'] as $f) require __DIR__ . "/$f.php";
+foreach (['config', 'db', 'options', 'i18n', 'security', 'auth', 'form', 'mail', 'images', 'data', 'pdf', 'view', 'cms', 'files', 'maintenance', 'http'] as $f) require __DIR__ . "/$f.php";

@@ -51,7 +51,7 @@ function page(string $title, callable $body, array $o = []): never {
 <footer class="bottom"><div class="wrap">
   <div class="brands"><a href="/" class="brand"><?= $nom ?></a><?= logo() ?></div>
   <nav aria-label="Pied de page">
-    <?php foreach (['/artistes' => 'Artistes', '/oeuvres' => 'Œuvres', '/expositions' => 'Expositions', '/agenda' => 'Agenda'] + array_column(array_map(fn($m) => ['/' . $m['slug'], fill($m['title'])], menu_pages('bas')), 1, 0) + ['/certificat' => 'Vérifier un certificat', '/signaler' => 'Signaler un contenu', '/legal/conditions' => "Conditions d'utilisation", '/legal/confidentialite' => 'Confidentialité', '/legal/mentions' => 'Mentions légales'] as $k => $l): ?><a href="<?= $k ?>"><?= h($l) ?></a><?php endforeach ?>
+    <?php foreach (['/artistes' => 'Artistes', '/oeuvres' => 'Œuvres', '/expositions' => 'Expositions', '/agenda' => 'Agenda'] + array_column(array_map(fn($m) => ['/' . $m['slug'], fill($m['title'])], menu_pages('bas')), 1, 0) + ['/contact' => 'Contact', '/certificat' => 'Vérifier un certificat', '/signaler' => 'Signaler un contenu', '/legal/conditions' => "Conditions d'utilisation", '/legal/confidentialite' => 'Confidentialité', '/legal/mentions' => 'Mentions légales'] as $k => $l): ?><a href="<?= $k ?>"><?= h($l) ?></a><?php endforeach ?>
   </nav>
 </div></footer><?php
     }, $o);

@@ -82,7 +82,7 @@ function admin_mails(): never {
         foreach ($list as $m) echo '<tr><td>', h($m['recipient']), '</td><td>', h($m['subject']), $m['error'] ? '<small class="err">' . h($m['error']) . '</small>' : '', '</td><td>', tag(ucfirst($m['status'] === 'attente' ? 'en attente' : $m['status']), $m['status'] === 'envoyé' ? 'good' : ($m['status'] === 'échec' ? 'bad' : 'warn')), '</td><td>', h(stamp($m['sent_at'] ?? $m['created_at'])), '</td><td>', $m['status'] === 'échec' ? action('renvoyer', 'Réessayer', ['id' => $m['id']]) : '', in_array($m['status'], ['attente', 'échec'], true) ? action('annuler', 'Retirer', ['id' => $m['id']], 'Ne pas envoyer ce message ?', 'link danger') : '', '</td></tr>';
         echo '</tbody></table></div>';
         pager($total, $page, $size);
-    }, action('essai', "M'envoyer un essai", [], '', 'btn ghost small'));
+    }, '<a class="btn ghost small" href="/admin/emails/textes">Modifier les textes</a>' . action('essai', "M'envoyer un essai", [], '', 'btn ghost small'));
 }
 
 function admin_team(): never {
@@ -161,6 +161,8 @@ function admin_settings(): never {
         if ($tab === 'email') {
             $v = ['mail_mode' => $f->choice('mail_mode', ['php' => 1, 'smtp' => 1, 'aucun' => 1] + (setting('mail_mode') === 'fichier' ? ['fichier' => 1] : []), 'Choisissez un mode.'), 'mail_from' => mb_strtolower($f->raw('mail_from')), 'smtp_hote' => $f->text('smtp_hote', 200), 'smtp_port' => $f->raw('smtp_port'), 'smtp_compte' => $f->text('smtp_compte', 254), 'mail_par_heure' => $int('mail_par_heure', 1, 1000)];
             if ($v['mail_mode'] !== 'aucun' && !filter_var($v['mail_from'], FILTER_VALIDATE_EMAIL)) $f->errors['mail_from'] = 'Indiquez une adresse e-mail valide.';
+            $v['contact_email'] = mb_strtolower($f->raw('contact_email'));
+            if ($v['contact_email'] !== '' && !filter_var($v['contact_email'], FILTER_VALIDATE_EMAIL)) $f->errors['contact_email'] = 'Indiquez une adresse e-mail valide.';
             if (!in_array($v['smtp_port'], ['465', '587'], true)) $f->errors['smtp_port'] = '465 ou 587 : les seuls ports chiffrés.';
             if (!preg_match('~^[a-z0-9.-]*$~iD', $v['smtp_hote'])) $f->errors['smtp_hote'] = 'Nom de serveur invalide.';
             $secret = posted_text('smtp_secret');
@@ -211,7 +213,9 @@ function admin_settings(): never {
             $t('Serveur', 'smtp_hote', ['maxlength' => 200]);
             $t('Port', 'smtp_port', ['maxlength' => 3, 'inputmode' => 'numeric']);
             $t('Messages par heure, au maximum', 'mail_par_heure', ['type' => 'number', 'min' => 1, 'max' => 1000]);
-            echo '</div><p class="fine">Après l\'enregistrement, envoyez-vous un essai depuis la page <a href="/admin/emails">E-mails</a>.</p>';
+            echo '</div>';
+            $t('Prévenir des messages de la page Contact', 'contact_email', ['type' => 'email', 'hint' => 'Vide : l\'adresse de contact des textes légaux est utilisée.']);
+            echo '<p class="fine">Après l\'enregistrement, envoyez-vous un essai depuis la page <a href="/admin/emails">E-mails</a>.</p>';
         }
         if ($tab === 'legal') {
             echo '<p>Ces informations remplissent les <a href="/legal/mentions">mentions légales</a> et la page <a href="/legal/confidentialite">Confidentialité</a>. Le texte de ces pages se change dans <a href="/admin/pages">Pages du site</a>. Faites-les relire avant l\'ouverture.</p>';
@@ -221,7 +225,7 @@ function admin_settings(): never {
     });
 }
 
-const AUDIT_LABELS = ['connexion' => 'Connexion', 'connexion-refusee' => 'Connexion refusée', 'connexion-bloquee' => 'Connexion bloquée', 'confirmation-refusee' => 'Confirmation refusée', 'mot-de-passe-demande' => 'Mot de passe oublié', 'code-refuse' => 'Code refusé', 'inscription' => 'Site créé', 'site-en-ligne' => 'Mise en ligne', 'site-hors-ligne' => 'Mise hors ligne', 'adresse-changee' => 'Adresse changée', 'sous-domaine-a-refaire' => 'Sous-domaine à refaire', 'sous-domaine-active' => 'Sous-domaine activé', 'sous-domaine-desactive' => 'Sous-domaine désactivé', 'site-suspendu' => 'Site suspendu', 'site-retabli' => 'Suspension levée', 'contenu-retire' => 'Contenu retiré', 'contenu-remis' => 'Contenu remis', 'certificat-emis' => 'Certificat émis', 'certificat-annule' => 'Certificat annulé', 'mot-de-passe-change' => 'Mot de passe changé', 'lien-mot-de-passe' => 'Lien de mot de passe envoyé', 'double-authentification' => 'Double authentification', 'acces-de-secours' => 'Accès de secours', 'restauration' => 'Restauration', 'code-de-secours' => 'Code de secours utilisé', 'codes-de-secours' => 'Codes de secours', 'sessions-fermees' => 'Connexions fermées', 'compte-bloque' => 'Compte bloqué', 'compte-debloque' => 'Compte débloqué', 'compte-efface' => 'Compte supprimé', 'email-change' => 'E-mail changé', 'export-donnees' => 'Export d\'un compte', 'export-adherents' => 'Export des adhérents', 'export-journal' => 'Export du journal', 'adherents-enregistres' => 'Adhérents enregistrés', 'adherent-modifie' => 'Adhérent modifié', 'adherent-retire' => 'Adhérent retiré', 'cotisations-prolongees' => 'Cotisations prolongées', 'invitations' => 'Invitations', 'relances' => 'Relances', 'lien-invitation' => 'Lien d\'invitation', 'equipe-ajout' => 'Équipe : invitation', 'equipe-role' => 'Équipe : rôle changé', 'equipe-relance' => 'Équipe : lien renvoyé', 'equipe-depart' => 'Équipe : départ', 'reglages' => 'Réglages', 'page-creee' => 'Page créée', 'page-modifiee' => 'Page modifiée', 'page-supprimee' => 'Page supprimée', 'page-restauree' => 'Page restaurée', 'sauvegarde' => 'Sauvegarde créée', 'sauvegarde-telechargee' => 'Sauvegarde téléchargée', 'mise-a-jour' => 'Mise à jour de la base', 'tache-en-echec' => 'Tâche en échec', 'signalement-clos' => 'Signalement classé', 'signalement-rouvert' => 'Signalement rouvert', 'agenda-ajout' => 'Agenda : ajout', 'agenda-suppression' => 'Agenda : suppression', 'exposition-creee' => 'Exposition créée', 'exposition-modifiee' => 'Exposition modifiée', 'exposition-supprimee' => 'Exposition supprimée', 'email-annule' => 'E-mail retiré'];
+const AUDIT_LABELS = ['connexion' => 'Connexion', 'connexion-refusee' => 'Connexion refusée', 'connexion-bloquee' => 'Connexion bloquée', 'confirmation-refusee' => 'Confirmation refusée', 'mot-de-passe-demande' => 'Mot de passe oublié', 'code-refuse' => 'Code refusé', 'inscription' => 'Site créé', 'site-en-ligne' => 'Mise en ligne', 'site-hors-ligne' => 'Mise hors ligne', 'adresse-changee' => 'Adresse changée', 'sous-domaine-a-refaire' => 'Sous-domaine à refaire', 'sous-domaine-active' => 'Sous-domaine activé', 'sous-domaine-desactive' => 'Sous-domaine désactivé', 'site-suspendu' => 'Site suspendu', 'site-retabli' => 'Suspension levée', 'contenu-retire' => 'Contenu retiré', 'contenu-remis' => 'Contenu remis', 'certificat-emis' => 'Certificat émis', 'certificat-annule' => 'Certificat annulé', 'mot-de-passe-change' => 'Mot de passe changé', 'lien-mot-de-passe' => 'Lien de mot de passe envoyé', 'double-authentification' => 'Double authentification', 'acces-de-secours' => 'Accès de secours', 'restauration' => 'Restauration', 'code-de-secours' => 'Code de secours utilisé', 'codes-de-secours' => 'Codes de secours', 'sessions-fermees' => 'Connexions fermées', 'compte-bloque' => 'Compte bloqué', 'compte-debloque' => 'Compte débloqué', 'compte-efface' => 'Compte supprimé', 'email-change' => 'E-mail changé', 'export-donnees' => 'Export d\'un compte', 'export-adherents' => 'Export des adhérents', 'export-journal' => 'Export du journal', 'adherents-enregistres' => 'Adhérents enregistrés', 'adherent-modifie' => 'Adhérent modifié', 'adherent-retire' => 'Adhérent retiré', 'cotisations-prolongees' => 'Cotisations prolongées', 'invitations' => 'Invitations', 'relances' => 'Relances', 'lien-invitation' => 'Lien d\'invitation', 'equipe-ajout' => 'Équipe : invitation', 'equipe-role' => 'Équipe : rôle changé', 'equipe-relance' => 'Équipe : lien renvoyé', 'equipe-depart' => 'Équipe : départ', 'reglages' => 'Réglages', 'page-creee' => 'Page créée', 'page-modifiee' => 'Page modifiée', 'page-supprimee' => 'Page supprimée', 'page-restauree' => 'Page restaurée', 'sauvegarde' => 'Sauvegarde créée', 'annonce' => 'Message aux adhérents', 'annonce-arretee' => 'Envoi arrêté', 'annonces-refusees' => 'Annonces refusées', 'annonces-reprises' => 'Annonces reprises', 'texte-email' => 'Texte d\'e-mail', 'message-supprime' => 'Message supprimé', 'images-telechargees' => 'Images téléchargées', 'images-remises' => 'Images remises', 'sauvegarde-telechargee' => 'Sauvegarde téléchargée', 'mise-a-jour' => 'Mise à jour de la base', 'tache-en-echec' => 'Tâche en échec', 'signalement-clos' => 'Signalement classé', 'signalement-rouvert' => 'Signalement rouvert', 'agenda-ajout' => 'Agenda : ajout', 'agenda-suppression' => 'Agenda : suppression', 'exposition-creee' => 'Exposition créée', 'exposition-modifiee' => 'Exposition modifiée', 'exposition-supprimee' => 'Exposition supprimée', 'email-annule' => 'E-mail retiré'];
 function admin_audit(): never {
     $u = require_perm('journal');
     $where = '1 = 1'; $p = [];
@@ -250,21 +254,50 @@ function admin_audit(): never {
 function admin_backups(): never {
     require_perm('sauvegardes', method() === 'POST');
     if (doing('creer')) {
-        try { $n = backup(); audit('sauvegarde', $n); flash('Sauvegarde créée. Téléchargez-la et gardez-la ailleurs que chez OVH.'); }
+        try { $n = backup(); mirror_files(); audit('sauvegarde', $n); flash('Sauvegarde créée. Téléchargez-la et gardez-la ailleurs que chez OVH.'); }
         catch (Throwable $e) { error_log((string) $e); flash('La sauvegarde a échoué : ' . $e->getMessage(), 'bad'); }
+        redirect('/admin/sauvegardes');
+    }
+    if (doing('remettre')) {
+        try { $n = restore_files(); audit('images-remises', plural($n, 'fichier')); flash($n ? plural($n, 'fichier remis', 'fichiers remis') . ' en place.' : 'Aucune image ne manque.'); }
+        catch (Throwable $e) { error_log((string) $e); flash('Échec : ' . $e->getMessage(), 'bad'); }
         redirect('/admin/sauvegardes');
     }
     admin('Sauvegardes', function () {
         $list = backups();
-        echo '<p class="lead">Une copie de la base est faite chaque jour. Les 14 dernières sont gardées, pas plus de 30 jours.</p>';
+        echo '<p class="lead">La base et les images sont copiées chaque jour. Une panne grave chez OVH emporterait aussi ces copies : téléchargez-les une fois par mois et rangez-les ailleurs.</p><h2>Base de données</h2><p>Les 14 dernières copies sont gardées, pas plus de 30 jours.</p>';
         if (!$list) echo '<p class="empty">Aucune sauvegarde pour l\'instant.</p>';
         else {
             echo '<div class="table"><table><thead><tr><th>Date</th><th>Taille</th><th></th></tr></thead><tbody>';
             foreach ($list as $f) echo '<tr><td>', h(stamp(date('Y-m-d H:i:s', filemtime($f)))), '</td><td class="n">', nb(round(filesize($f) / 1024)), ' Ko</td><td><a href="/admin/sauvegardes/', h(basename($f)), '">Télécharger</a></td></tr>';
             echo '</tbody></table></div>';
         }
-        echo '<section class="box"><h2>Ce que contient une sauvegarde</h2><p>Les comptes, les textes, les adhérents, les certificats et les réglages. Pas les images : elles sont dans le dossier <code>data/images</code>, à copier de temps en temps avec votre logiciel FTP, avec le dossier <code>data/certificats</code> et le fichier <code>config/config.php</code>.</p><p>Le fichier contient des données personnelles : rangez-le dans un endroit protégé. La marche à suivre pour restaurer est dans le fichier LISEZMOI.</p></section>';
+        $lots = file_lots(); $done = json_decode(setting('lots_telecharges'), true) ?: [];
+        echo '<h2>Images</h2><p>Une image effacée par erreur reste 30 jours dans la copie. ', setting('images_telechargees') ? 'Dernier téléchargement le ' . h(stamp(setting('images_telechargees'))) . '.' : 'Vous ne les avez jamais téléchargées.', '</p>';
+        if (!$lots) echo '<p class="empty">Aucune image pour l\'instant.</p>';
+        else {
+            echo '<div class="table"><table><thead><tr><th>Lot</th><th>Images envoyées</th><th>Taille</th><th></th></tr></thead><tbody>';
+            foreach ($lots as $i => $l) {
+                $d = fn($x) => day(date('Y-m-d', $x[2]));
+                echo '<tr><td>', $i + 1, '</td><td>du ', h($d($l[0])), ' au ', h($d(end($l))), '</td><td class="n">', nb(round(array_sum(array_column($l, 3)) / 1048576, 1)), ' Mo</td><td><a href="/admin/sauvegardes/images/', $i + 1, '">Télécharger</a> ', ($done[$i] ?? '') === lot_mark($l) ? tag('Déjà fait', 'good') : tag('Nouveau', 'warn'), '</td></tr>';
+            }
+            echo '</tbody></table></div>';
+        }
+        if ($n = count(lost_files())) echo '<p class="notice bad">', plural($n, 'fichier manque', 'fichiers manquent'), ' mais ', $n > 1 ? 'existent' : 'existe', ' dans la copie. ', action('remettre', 'Remettre en place', [], '', 'btn small'), '</p>';
+        echo '<section class="box"><h2>À garder ailleurs</h2><p>Une copie de la base, tous les lots d\'images et le fichier <code>config/config.php</code>, que vous récupérez par FTP. Les images déjà téléchargées n\'ont pas à l\'être une seconde fois : seuls les lots marqués « Nouveau » ont changé.</p><p>Ces fichiers contiennent des données personnelles : rangez-les dans un endroit protégé. La marche à suivre pour restaurer est dans le fichier LISEZMOI.</p></section>';
     }, action('creer', 'Sauvegarder maintenant', [], '', 'btn small'));
+}
+function lot_mark(array $l): string { return substr(sha(implode(',', array_column($l, 0))), 0, 16); }
+function admin_backup_images(string $n): never {
+    require_perm('sauvegardes', true);
+    $l = file_lots()[(int) $n - 1] ?? not_found();
+    audit('images-telechargees', "Lot $n");
+    send_zip('images-' . date('Y-m-d') . "-lot-$n.zip", $l, function () use ($n, $l) {
+        $done = json_decode((string) val("SELECT value FROM settings WHERE name = 'lots_telecharges'"), true) ?: [];
+        $done[(int) $n - 1] = lot_mark($l);
+        set_setting('lots_telecharges', json_encode($done));
+        set_setting('images_telechargees', date('Y-m-d H:i:s'));
+    });
 }
 function admin_backup_file(string $name): never {
     require_perm('sauvegardes', true);

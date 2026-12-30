@@ -168,7 +168,7 @@ function admin_member(string $id): never {
         redirect($here);
     }
     admin($m['name'], function () use ($f, $m) {
-        echo '<p>', member_state($m), ' ', $m['site'] !== null ? 'Site : <a href="/admin/sites/' . $m['user_id'] . '">' . h($m['site']) . '</a>' : 'Pas encore de site.', '</p><div class="two">';
+        echo '<p>', member_state($m), ' ', $m['site'] !== null ? 'Site : <a href="/admin/sites/' . $m['user_id'] . '">' . h($m['site']) . '</a>' : 'Pas encore de site.', !empty($m['no_news']) ? ' ' . tag('Ne veut pas d\'annonces') : '', '</p><div class="two">';
         $f->open();
         $f->field('Nom', 'name', ['required' => true, 'maxlength' => 120, 'value' => $m['name']]);
         $f->field('E-mail', 'email', ['type' => 'email', 'required' => true, 'value' => $m['email'], 'hint' => $m['user_id'] ? "Sert aux relances. L'e-mail de connexion se change sur la fiche du site." : '']);
@@ -182,7 +182,7 @@ function admin_member(string $id): never {
         }
         $sent = rows('SELECT kind, sent_at, paid_until FROM reminders WHERE member_id = ? ORDER BY sent_at DESC LIMIT 12', [$m['id']]);
         echo '<section class="box"><h2>Relances</h2>', action('relancer', 'Relancer maintenant', [], '', 'btn ghost small'), $sent ? '<ul class="plain">' : '<p>Aucune relance envoyée.</p>';
-        foreach ($sent as $r) echo '<li>', h(stamp($r['sent_at'])), ' : ', h(REMINDERS[$r['kind']][0] ?? $r['kind']), '</li>';
+        foreach ($sent as $r) echo '<li>', h(stamp($r['sent_at'])), ' : ', h(TEMPLATES[$r['kind']][2] ?? $r['kind']), '</li>';
         echo $sent ? '</ul>' : '', '</section>', $m['user_id'] ? '' : action('retirer', 'Retirer de la liste', [], "Retirer {$m['name']} de la liste des adhérents ?", 'link danger'), '</div></div>';
     });
 }

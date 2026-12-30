@@ -1,12 +1,6 @@
 <?php
 declare(strict_types=1);
 
-const REMINDERS = [
-    'j30' => ['Votre cotisation se termine bientôt', 'Votre cotisation à %s se termine le %s. Renouvelez-la pour garder votre site en ligne.'],
-    'j7' => ['Plus que quelques jours pour renouveler', 'Votre cotisation à %s se termine le %s.'],
-    'retard' => ['Votre cotisation est terminée', 'Votre cotisation à %s a pris fin le %s. Votre site reste en ligne %d jours après cette date, le temps de renouveler.'],
-    'dernier' => ['Votre site va être masqué', 'Votre cotisation à %s a pris fin le %s. Sans renouvellement, votre site sera masqué au public dans les prochains jours. Rien ne sera effacé.'],
-];
 /** Étape de relance pour un nombre de jours restants, selon le délai réglé. */
 function reminder_kind(int $days): ?string {
     $grace = (int) setting('delai');
@@ -16,9 +10,8 @@ function reminder_kind(int $days): ?string {
     return null;
 }
 function send_reminder(array $m, string $kind): void {
-    [$subject, $text] = REMINDERS[$kind];
-    $link = setting('lien_association') ? "\n\nPour renouveler : " . setting('lien_association') : '';
-    queue_mail('relance', $m['email'], $subject, "Bonjour {$m['name']},\n\n" . sprintf($text, asso(), day($m['paid_until']), (int) setting('delai')) . "$link\n\nSi vous venez de renouveler, ignorez ce message.\n\n" . asso(true));
+    [$subject, $text] = template($kind, ['adherent' => $m['name'], 'date' => day($m['paid_until'])]);
+    queue_mail('relance', $m['email'], $subject, $text);
 }
 /** Relances automatiques : chaque étape part une seule fois par échéance. */
 function auto_reminders(): int {
@@ -33,7 +26,8 @@ function auto_reminders(): int {
     return $n;
 }
 function invite(array $m): void {
-    queue_mail('invitation', $m['email'], "Votre site d'artiste sur " . setting('nom'), "Bonjour {$m['name']},\n\nVotre cotisation à " . asso() . " vous donne droit à un site pour présenter vos œuvres. Créez-le avec ce lien personnel :\n" . url('/inscription?code=' . $m['code']) . "\n\nÀ bientôt,\n" . asso(true));
+    [$subject, $text] = template('invitation', ['adherent' => $m['name'], 'lien' => url('/inscription?code=' . $m['code'])]);
+    queue_mail('invitation', $m['email'], $subject, $text);
     run('UPDATE members SET invited_at = NOW() WHERE id = ?', [$m['id']]);
 }
 
@@ -88,6 +82,7 @@ function clean_up(): void {
     run('DELETE FROM followers WHERE confirmed = 0 AND created_at < NOW() - INTERVAL 7 DAY');
     run('DELETE FROM audit WHERE at < NOW() - INTERVAL 12 MONTH');
     run('DELETE FROM reports WHERE closed_at < NOW() - INTERVAL 12 MONTH');
+    if (db_ready(3)) run('DELETE FROM contact_messages WHERE closed_at < NOW() - INTERVAL 12 MONTH');
     run("UPDATE mails SET body = '' WHERE status = 'envoyé' AND sent_at < NOW() - INTERVAL 30 DAY AND body <> ''");
     run("DELETE FROM mails WHERE created_at < NOW() - INTERVAL 90 DAY");
     run('DELETE FROM views WHERE day < CURDATE() - INTERVAL 25 MONTH');
@@ -108,7 +103,7 @@ function cron(): array {
     set_setting('dernier_passage', date('Y-m-d H:i:s'));
     if (setting('dernier_menage') !== date('Y-m-d') && (int) date('G') >= 5) {
         set_setting('dernier_menage', date('Y-m-d'));
-        foreach (['ménage' => 'clean_up', 'relances' => 'auto_reminders', 'sauvegarde' => 'backup'] as $k => $f) {
+        foreach (['ménage' => 'clean_up', 'relances' => 'auto_reminders', 'sauvegarde' => 'backup', 'images' => 'mirror_files'] as $k => $f) {
             try { $r = $f(); $done[] = $k . ($r !== null ? " : $r" : ''); }
             catch (Throwable $e) { $done[] = "$k : ÉCHEC, " . $e->getMessage(); error_log("Tâche $k : $e"); audit('tache-en-echec', $k, $e->getMessage()); }
         }
@@ -138,12 +133,20 @@ function health(): array {
     $add($late ? 'mal' : 'ok', 'Tâche planifiée', $last ? 'Dernier passage le ' . stamp($last) . '.' . ($late ? ' Elle devrait passer chaque heure.' : '') : "Jamais lancée : relances, sauvegardes et envois groupés n'ont pas lieu.");
     $b = setting('derniere_sauvegarde');
     $add(!$b || strtotime($b) < time() - 2 * 86400 ? 'mal' : 'ok', 'Sauvegarde de la base', $b ? 'Dernière copie le ' . stamp($b) . '.' : 'Aucune copie pour le moment.');
+    $c1 = setting('derniere_copie');
+    $add(!$c1 || strtotime($c1) < time() - 2 * 86400 ? 'mal' : 'ok', 'Copie des images', $c1 ? 'Dernière copie le ' . stamp($c1) . '.' : 'Aucune copie pour le moment.');
+    if ((int) val('SELECT COUNT(*) FROM images')) {
+        $d = setting('images_telechargees');
+        $old = !$d || strtotime($d) < strtotime('-35 days');
+        $add($old ? 'attention' : 'ok', 'Images gardées ailleurs', ($d ? 'Dernier téléchargement le ' . stamp($d) . '.' : 'Jamais téléchargées.') . ($old ? ' Une fois par mois, téléchargez-les depuis Sauvegardes : une panne chez OVH emporterait le site et ses copies.' : ''));
+    }
     $add(can_mail() ? (setting('mail_mode') === 'fichier' ? 'attention' : 'ok') : 'mal', "Envoi d'e-mails", can_mail() ? ['php' => 'Par le serveur OVH.', 'smtp' => 'Par la boîte ' . setting('smtp_compte') . '.', 'fichier' => 'Mode essai : rien ne part vraiment.'][setting('mail_mode')] ?? '' : 'À régler dans Réglages : sans cela, ni invitation, ni mot de passe oublié.');
     $bad = (int) val("SELECT COUNT(*) FROM mails WHERE status = 'échec' AND created_at > NOW() - INTERVAL 7 DAY");
     if ($bad) $add('attention', "E-mails en échec", plural($bad, 'message') . ' sur sept jours.');
     $todo = array_filter(['legal_editeur', 'legal_adresse', 'legal_email', 'legal_directeur'], fn($k) => str_starts_with(setting($k), 'À compléter'));
     $add($todo ? 'mal' : 'ok', 'Mentions légales', $todo ? 'À compléter dans Réglages : elles sont obligatoires.' : 'Complétées.');
     if (setting('masquer_moteurs') === '1') $add('attention', 'Moteurs de recherche', 'Le site leur est caché. À changer dans Réglages le jour de l\'ouverture.');
+    if (!contact_to()) $add('attention', 'Page Contact', 'Personne n\'est prévenu des messages reçus. Indiquez une adresse dans Réglages, E-mails.');
     if (schema_version() < max(array_keys(migrations()))) $add('mal', 'Base de données', 'Une mise à jour est à appliquer dans Système.');
     $n = (int) val("SELECT COUNT(*) FROM users WHERE role = 'admin' AND disabled = 0");
     if ($n < 2) $add('attention', 'Une seule personne administre', "Si elle perd ses accès, personne ne pourra la dépanner. Nommez-en une seconde dans Équipe.");

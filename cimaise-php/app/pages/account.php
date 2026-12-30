@@ -38,6 +38,8 @@ function sign_up(): never {
                 });
                 audit('inscription', $email, "Site $slug", $u);
                 start_session($u, true);
+                [$subject, $text] = template('bienvenue', ['adherent' => $name, 'lien' => url('/espace/guide')]);
+                send_mail('bienvenue', $email, $subject, $text);
                 redirect('/espace');
             } catch (DomainException) { $f->fail('Code inconnu, déjà utilisé, ou cotisation expirée.', 'code'); }
             catch (PDOException $e) {

@@ -4,11 +4,13 @@ declare(strict_types=1);
 // Cadre commun de l'administration, tableau de bord et sites d'artistes.
 const ADMIN_NAV = [
     '' => ['tableau' => ['/admin', 'Tableau de bord']],
-    'Membres' => ['adherents' => ['/admin/adherents', 'Adhérents'], 'sites' => ['/admin/sites', "Sites d'artistes"]],
+    'Membres' => ['adherents' => ['/admin/adherents', 'Adhérents'], 'sites' => ['/admin/sites', "Sites d'artistes"], 'messages' => ['/admin/messages', 'Messages reçus'], 'annonces' => ['/admin/ecrire', 'Écrire aux adhérents']],
     'Contenus' => ['pages' => ['/admin/pages', 'Pages du site'], 'contenus' => ['/admin/contenus', 'Contenus publiés'], 'signalements' => ['/admin/signalements', 'Signalements'], 'agenda' => ['/admin/agenda', 'Agenda'], 'expositions' => ['/admin/expositions', 'Expositions'], 'certificats' => ['/admin/certificats', 'Certificats']],
     'Technique' => ['equipe' => ['/admin/equipe', 'Équipe'], 'adresses' => ['/admin/adresses', 'Adresses'], 'emails' => ['/admin/emails', 'E-mails'], 'reglages' => ['/admin/reglages', 'Réglages'], 'sauvegardes' => ['/admin/sauvegardes', 'Sauvegardes'], 'journal' => ['/admin/journal', 'Journal'], 'systeme' => ['/admin/systeme', 'État du système']],
 ];
 function open_reports(): int { return (int) val('SELECT COUNT(*) FROM reports WHERE closed_at IS NULL'); }
+
+function open_messages(): int { return db_ready(3) ? (int) val('SELECT COUNT(*) FROM contact_messages WHERE closed_at IS NULL') : 0; }
 
 function admin(string $title, callable $body, string $aside = ''): never {
     $u = user();
@@ -21,7 +23,7 @@ function admin(string $title, callable $body, string $aside = ''): never {
             echo $group ? '<p>' . h($group) . '</p>' : '', '<ul>';
             foreach ($links as $p => [$href, $l]) {
                 $on = $path === $href || ($href !== '/admin' && str_starts_with($path, "$href/"));
-                $n = $p === 'signalements' ? open_reports() : 0;
+                $n = match ($p) { 'signalements' => open_reports(), 'messages' => open_messages(), default => 0 };
                 echo '<li><a href="', $href, '"', $on ? ' aria-current="page"' : '', '>', h($l), $n ? " <b>$n<span class=\"sr-only\"> à traiter</span></b>" : '', '</a></li>';
             }
             echo '</ul>';
@@ -103,6 +105,7 @@ function admin_home(): never {
         echo '</ul>';
         $todo = [];
         if (can('signalements') && $n = open_reports()) $todo[] = [plural($n, 'signalement') . ' à traiter', '/admin/signalements'];
+        if (can('messages') && $n = open_messages()) $todo[] = [plural($n, 'message reçu', 'messages reçus') . ' à traiter', '/admin/messages'];
         if (can('adherents') && $m['invite']) $todo[] = [plural((int) $m['invite'], 'adhérent') . ' à jour et jamais ' . ($m['invite'] > 1 ? 'invités' : 'invité'), '/admin/adherents?etat=a-inviter'];
         if (can('adresses')) foreach (moved_subdomains() as $x) $todo[] = ["{$x['name']} a changé d'adresse : sous-domaine à refaire", '/admin/adresses'];
         if (can('systeme')) foreach (health() as [$s, $t]) if ($s === "mal") $todo[] = ["À corriger : $t", '/admin/systeme'];

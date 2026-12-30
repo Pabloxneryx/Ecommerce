@@ -8,9 +8,9 @@ const ROLES = [
     'admin' => ['Administration', 'Accès complet, y compris équipe, réglages, sauvegardes et journal.'],
 ];
 const PERMS = [
-    'moderateur' => ['tableau', 'sites', 'contenus', 'signalements', 'agenda', 'expositions', 'certificats', 'pages'],
-    'gestionnaire' => ['tableau', 'sites', 'adherents'],
-    'admin' => ['tableau', 'sites', 'contenus', 'signalements', 'agenda', 'expositions', 'certificats', 'pages', 'adherents', 'comptes', 'adresses', 'emails', 'equipe', 'reglages', 'journal', 'sauvegardes', 'systeme'],
+    'moderateur' => ['tableau', 'sites', 'contenus', 'signalements', 'agenda', 'expositions', 'certificats', 'pages', 'messages'],
+    'gestionnaire' => ['tableau', 'sites', 'adherents', 'messages', 'annonces'],
+    'admin' => ['tableau', 'sites', 'contenus', 'signalements', 'agenda', 'expositions', 'certificats', 'pages', 'messages', 'annonces', 'adherents', 'comptes', 'adresses', 'emails', 'equipe', 'reglages', 'journal', 'sauvegardes', 'systeme'],
 ];
 function can(string $perm, ?array $u = null): bool { $u ??= user(); return $u && in_array($perm, PERMS[$u['role']] ?? [], true); }
 function is_team(?array $u): bool { return $u && $u['role'] !== 'artiste'; }

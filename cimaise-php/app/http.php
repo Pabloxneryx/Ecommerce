@@ -29,6 +29,8 @@ const ROUTES = [
     'certificat' => ['public', 'certificate_search'],
     'certificat/([A-Za-z0-9-]{1,20})' => ['public', 'certificate_page'],
     'certificat/([A-Z0-9-]{14})/image' => ['public', 'certificate_image'],
+    'contact' => ['public', 'contact_page'],
+    'annonces' => ['public', 'news_page'],
     'signaler' => ['public', 'report_page'],
     'suivre' => ['public', 'follow_page'],
     'desabonnement' => ['public', 'one_click_unsubscribe'],
@@ -58,6 +60,7 @@ const ROUTES = [
     'espace/portfolio' => ['espace', 'space_portfolio'],
     'espace/certificats' => ['espace', 'space_certificates'],
     'espace/certificats/(\d+)' => ['espace', 'space_certificate_pdf'],
+    'espace/guide' => ['espace', 'space_guide'],
     'espace/compte' => ['espace', 'space_account'],
     'espace/export' => ['espace', 'space_export'],
     'espace/securite' => ['espace', 'space_security'],
@@ -80,11 +83,15 @@ const ROUTES = [
     'admin/certificats' => ['admin_content', 'admin_certificates'],
     'admin/adresses' => ['admin_system', 'admin_addresses'],
     'admin/emails' => ['admin_system', 'admin_mails'],
+    'admin/emails/textes' => ['admin_messages', 'admin_templates'],
+    'admin/messages' => ['admin_messages', 'admin_inbox'],
+    'admin/ecrire' => ['admin_messages', 'admin_broadcast'],
     'admin/equipe' => ['admin_system', 'admin_team'],
     'admin/reglages' => ['admin_system', 'admin_settings'],
     'admin/journal' => ['admin_system', 'admin_audit'],
     'admin/sauvegardes' => ['admin_system', 'admin_backups'],
     'admin/sauvegardes/([0-9a-z-]+\.sql\.gz)' => ['admin_system', 'admin_backup_file'],
+    'admin/sauvegardes/images/(\d{1,4})' => ['admin_system', 'admin_backup_images'],
     'admin/systeme' => ['admin_system', 'admin_system'],
 ];
 
@@ -112,7 +119,7 @@ function handle(): never {
     }
     if ($main['scheme'] === 'https' && !is_https()) redirect('https://' . $host . ($_SERVER['REQUEST_URI'] ?? '/'), 301);
 
-    if (method() === 'POST' && $path !== 'desabonnement') {
+    if (method() === 'POST' && !in_array($path, ['desabonnement', 'annonces'], true)) {
         if (!same_origin()) { http_response_code(403); message_page('Envoi refusé', 'Ce formulaire ne vient pas de notre site, ou votre navigateur bloque une information nécessaire. Rechargez la page et recommencez.'); }
         $s = session();
         $json = in_array($path, ['images', 'admin/images'], true) ? ($_SERVER['HTTP_X_CSRF'] ?? '') : ($_POST['_c'] ?? '');

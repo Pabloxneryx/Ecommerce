@@ -28,13 +28,19 @@ Chaque site s'ouvre tout de suite à `artistes.atelierdesbeauxarts.fr/leamartin`
 
 | Rôle | Accès |
 | --- | --- |
-| Modération | Pages du site (sauf textes légaux), sites, contenus, signalements, agenda, expositions, certificats |
-| Adhésions | Adhérents, cotisations, invitations, relances, consultation des sites |
+| Modération | Messages reçus, pages du site (sauf textes légaux), sites, contenus, signalements, agenda, expositions, certificats |
+| Adhésions | Adhérents, cotisations, messages reçus, annonces aux adhérents, invitations, relances, consultation des sites |
 | Administration | Tout, plus comptes, équipe, adresses, e-mails, réglages, sauvegardes, journal, système |
 
 ### Modifier les pages
 
 Dans Administration, Pages du site : l'accueil, les textes au-dessus des listes et des formulaires, les textes légaux, et les pages que vous créez. Une page est faite de blocs (texte, image, galerie, questions, bandeau…) à modifier, déplacer ou retirer. L'aperçu n'enregistre rien. Les vingt versions précédentes sont gardées, et une page d'origine peut toujours revenir à son premier texte. Une page créée reste un brouillon tant que « En ligne » n'est pas coché ; elle peut avoir un lien dans les menus.
+
+### Écrire et répondre
+
+- **Messages reçus** réunit ce qui arrive par la page Contact. L'adresse prévenue se règle dans Réglages, E-mails.
+- **Écrire aux adhérents** envoie un message à un groupe, au rythme accepté par OVH. Chacun peut refuser les annonces ; les convocations leur parviennent quand même si vous cochez la case prévue. À n'utiliser que pour cela.
+- **E-mails, Modifier les textes** change l'invitation, le message de bienvenue et les relances.
 
 ## Sécurité
 
@@ -49,12 +55,16 @@ Dans Administration, Pages du site : l'accueil, les textes au-dessus des listes 
 
 ## Sauvegarder et restaurer
 
-La base est copiée chaque jour dans `data/sauvegardes`. Une fois par mois, téléchargez par FTP une sauvegarde récente, `data/images`, `data/certificats` et `config/config.php`, et rangez-les ailleurs.
+Chaque jour, la base est copiée dans `data/sauvegardes` et les images dans `data/copie`. Une image effacée y reste 30 jours. Ces copies protègent d'une erreur, pas d'une panne d'OVH ou d'un piratage : elles sont sur le même hébergement.
 
-Pour restaurer, remettez ces fichiers en place, puis au choix :
+Une fois par mois, depuis Administration, Sauvegardes : téléchargez une copie de la base et les lots d'images marqués « Nouveau ». Gardez aussi `config/config.php`, à récupérer une fois par FTP : sans lui, les mots de passe chiffrés (boîte e-mail, double authentification) sont perdus. « État du système » le rappelle après 35 jours.
+
+**Quelques images manquent :** Administration, Sauvegardes, « Remettre en place ».
+
+**Tout est à refaire :** réinstallez les fichiers du site, remettez `config/config.php`, décompressez les lots d'images dans le dossier `artistes` (ils contiennent déjà `data/images` et `data/certificats`), puis au choix :
 
 - avec SSH : `php outils/restaurer.php data/sauvegardes/FICHIER.sql.gz oui` ;
-- sans SSH : importez le fichier `.sql.gz` avec phpMyAdmin.
+- sans SSH : dans phpMyAdmin, videz la base puis importez le fichier `.sql.gz`.
 
 ## Accès perdu
 

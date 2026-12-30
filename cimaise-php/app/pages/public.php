@@ -147,6 +147,52 @@ function follow_page(): never {
         else echo '<p>Recevoir les actualités de ', h($f['name']), ' par e-mail ?</p>', action('abonner', 'Confirmer mon abonnement', ['jeton' => $t], '', 'btn');
     }, ['noindex' => true, 'secret' => true]);
 }
+/** Un adhérent ne veut plus des annonces de l'association. La signature du lien suffit : ni compte, ni session. */
+function news_page(): never {
+    $id = (int) get('m');
+    $ok = db_ready(3) && $id > 0 && hash_equals(news_sign($id), get('s')) ? row('SELECT id, email, no_news FROM members WHERE id = ?', [$id]) : null;
+    if (method() === 'POST' && $ok) {
+        $off = ($_POST['do'] ?? '') === 'reprendre' ? 0 : 1;
+        run('UPDATE members SET no_news = ? WHERE id = ?', [$off, $id]);
+        if ($off) run("DELETE m FROM mails m JOIN broadcasts b ON b.id = m.broadcast_id WHERE m.recipient = ? AND m.status = 'attente' AND b.mandatory = 0", [$ok['email']]);
+        if ($off !== (int) $ok['no_news']) audit($off ? 'annonces-refusees' : 'annonces-reprises', $ok['email']);
+        redirect("/annonces?m=$id&s=" . news_sign($id));
+    }
+    narrow("Annonces de l'association", function () use ($ok) {
+        if (!$ok) echo "<p>Ce lien n'est plus valable.</p>";
+        elseif ($ok['no_news']) echo '<p class="notice ok">Vous ne recevez plus les annonces de ', h(asso()), '.</p><p>Les relances de cotisation et les convocations vous arrivent toujours.</p>', action('reprendre', 'Les recevoir à nouveau', [], '', 'btn ghost');
+        else echo '<p>Ne plus recevoir les annonces de ', h(asso()), ' ? Les relances de cotisation et les convocations vous arriveront toujours.</p>', action('arreter', 'Ne plus les recevoir', [], '', 'btn');
+    }, ['noindex' => true, 'secret' => true]);
+}
+function contact_page(): never {
+    $f = new Form('contact');
+    if ($f->posted()) {
+        $name = $f->text('name', 100, 'Indiquez votre nom.');
+        $email = $f->email();
+        $body = $f->area('body', 4000, 'Écrivez votre message.');
+        if ($f->valid()) {
+            if ($f->trapped()) $f->ok = 'Message envoyé. Merci, nous vous répondrons par e-mail.';
+            elseif ($f->stale()) $f->fail('La page était ouverte depuis longtemps, ou le formulaire a été envoyé trop vite. Envoyez-le à nouveau.');
+            elseif (!allow('contact:' . client_key(), 5, 60) || !allow('contact', 100, 60)) $f->fail('Beaucoup de messages ont été envoyés. Réessayez dans une heure.');
+            elseif (!db_ready(3)) $f->fail('Le formulaire est en maintenance. Réessayez un peu plus tard.');
+            else {
+                run('INSERT INTO contact_messages (name, email, body) VALUES (?, ?, ?)', [$name, $email, $body]);
+                if ($to = contact_to()) send_mail('message', $to, "Message de $name", "$name ($email) écrit à l'association depuis la page Contact :\n\n$body\n\nVous pouvez répondre directement à cet e-mail. Tous les messages : " . url('/admin/messages'), $email);
+                $f->ok = 'Message envoyé. Merci, nous vous répondrons par e-mail.';
+            }
+        }
+    }
+    slim('contact', function () use ($f) {
+        if ($f->ok) { echo '<p class="notice ok" role="status">', h($f->ok), '</p>'; return; }
+        $u = user();
+        $f->open(); $f->trap();
+        $f->field('Votre nom', 'name', ['required' => true, 'maxlength' => 100, 'autocomplete' => 'name', 'value' => $u['name'] ?? '']);
+        $f->field('Votre e-mail', 'email', ['type' => 'email', 'required' => true, 'autocomplete' => 'email', 'value' => $u['email'] ?? '']);
+        $f->field('Message', 'body', ['as' => 'textarea', 'rows' => 7, 'required' => true, 'maxlength' => 4000]);
+        $f->status(); $f->submit('Envoyer');
+        echo '</form>';
+    });
+}
 /** Désinscription en un clic des messageries (en-tête List-Unsubscribe). */
 function one_click_unsubscribe(): never {
     if (method() !== 'POST') redirect('/suivre?fin=1&jeton=' . rawurlencode(get('jeton')));
@@ -167,7 +213,7 @@ function robots(): never {
     exit(setting('masquer_moteurs') === '1' ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nDisallow: /espace\nDisallow: /reinitialiser\nDisallow: /connexion\n\nSitemap: " . url('/sitemap.xml') . "\n");
 }
 function sitemap(): never {
-    $u = array_map(fn($p) => url($p), ['', '/artistes', '/oeuvres', '/expositions', '/agenda', '/inscription']);
+    $u = array_map(fn($p) => url($p), ['', '/artistes', '/oeuvres', '/expositions', '/agenda', '/contact', '/inscription']);
     foreach (rows('SELECT s.slug, s.subdomain FROM sites s WHERE ' . sql_public()) as $s) array_push($u, site_url($s), site_url($s) . '/a-propos');
     if (pages_ready()) foreach (rows('SELECT slug FROM pages WHERE published = 1') as $p) if (!isset(BUILT_IN[$p['slug']])) $u[] = url('/' . $p['slug']);
     foreach (collectives() as $c) $u[] = url('/expositions/' . $c['slug']);

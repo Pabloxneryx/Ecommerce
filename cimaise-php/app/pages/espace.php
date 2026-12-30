@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const SPACE_NAV = ['/espace' => 'Œuvres', '/espace/site' => 'Apparence et textes', '/espace/actualites' => 'Actualités', '/espace/agenda' => 'Agenda', '/espace/parcours' => 'Parcours', '/espace/messages' => 'Messages', '/espace/statistiques' => 'Statistiques',
-    '/espace/imprimer' => 'Imprimer', '/espace/certificats' => 'Certificats', '/espace/compte' => 'Compte', '/espace/securite' => 'Sécurité'];
+    '/espace/imprimer' => 'Imprimer', '/espace/certificats' => 'Certificats', '/espace/compte' => 'Compte', '/espace/securite' => 'Sécurité', '/espace/guide' => 'Aide'];
 /** Cadre commun de l'espace artiste. */
 function space(string $title, callable $body): never {
     $u = require_user();
@@ -54,10 +54,10 @@ function space_works(): never {
     }
     space('Œuvres', function () use ($u) {
         $works = works((int) $u['id'], true);
-        $steps = [["Accrocher une première œuvre", '/espace/oeuvres/nouvelle', (bool) $works], ['Écrire votre biographie', '/espace/site', (bool) val("SELECT bio <> '' FROM sites WHERE user_id = ?", [$u['id']])]];
+        $steps = [["Accrocher une première œuvre", '/espace/oeuvres/nouvelle', (bool) $works], ['Écrire votre biographie', '/espace/site', (bool) val("SELECT bio <> '' FROM sites WHERE user_id = ?", [$u['id']])], ['Mettre votre site en ligne', '/espace/guide', (bool) val('SELECT published FROM sites WHERE user_id = ?', [$u['id']])]];
         echo '<div class="head"><h1>Œuvres</h1><a class="btn" href="/espace/oeuvres/nouvelle">Ajouter une œuvre</a></div>';
         if (array_filter($steps, fn($x) => !$x[2])) {
-            echo '<div class="steps"><strong>Avant d\'ouvrir au public</strong><ul>';
+            echo '<div class="steps"><strong>Pour commencer</strong> : <a href="/espace/guide">suivez le guide</a><ul>';
             foreach ($steps as [$l, $href, $done]) echo $done ? "<li class=\"done\"><span>$l<span class=\"sr-only\"> : fait</span></span></li>" : "<li><a href=\"$href\">$l</a></li>";
             echo '</ul></div>';
         }
@@ -69,6 +69,10 @@ function space_works(): never {
         }
         echo '</ol>';
     });
+}
+function space_guide(): never {
+    $p = content('guide');
+    space(fill($p['title']), function () use ($p) { echo '<div class="reading"><h1>', h(fill($p['title'])), '</h1>'; blocks_view($p['blocks']); echo '</div>'; });
 }
 function decimal(mixed $n): string { return $n === null ? '' : str_replace('.', ',', (string) (float) $n); }
 

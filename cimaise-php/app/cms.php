@@ -29,7 +29,7 @@ const BLOCKS = [
 const MARKS = ['nom' => 'nom', 'delai' => 'delai', 'editeur' => 'legal_editeur', 'adresse' => 'legal_adresse', 'contact' => 'legal_email', 'directeur' => 'legal_directeur', 'hebergeur' => 'legal_hebergeur'];
 /** Pages d'origine : clé => [adresse, usage]. */
 const BUILT_IN = ['accueil' => ['/', ''], 'artistes' => ['/artistes', 'La recherche et la liste des artistes s\'affichent après vos blocs.'], 'oeuvres' => ['/oeuvres', 'La recherche et les œuvres s\'affichent après vos blocs.'], 'expositions' => ['/expositions', 'Les affiches des expositions s\'affichent après vos blocs.'],
-    'agenda' => ['/agenda', 'Les dates s\'affichent après vos blocs.'], 'inscription' => ['/inscription', 'Le formulaire s\'affiche après vos blocs.'], 'certificat' => ['/certificat', 'Le champ de recherche s\'affiche après vos blocs.'], 'signaler' => ['/signaler', 'Le formulaire s\'affiche après vos blocs.'],
+    'agenda' => ['/agenda', 'Les dates s\'affichent après vos blocs.'], 'inscription' => ['/inscription', 'Le formulaire s\'affiche après vos blocs.'], 'certificat' => ['/certificat', 'Le champ de recherche s\'affiche après vos blocs.'], 'contact' => ['/contact', 'Le formulaire s\'affiche après vos blocs.'], 'guide' => ['/espace/guide', 'Affichée dans l\'espace de chaque artiste, sous « Aide ».'], 'signaler' => ['/signaler', 'Le formulaire s\'affiche après vos blocs.'],
     'conditions' => ['/legal/conditions', ''], 'confidentialite' => ['/legal/confidentialite', 'Ce texte décrit ce que fait vraiment le site : gardez-le exact.'], 'mentions' => ['/legal/mentions', 'Les informations de l\'éditeur se changent dans Réglages, Textes légaux.']];
 
 function default_page(string $slug): array {
@@ -69,6 +69,25 @@ function default_page(string $slug): array {
         'inscription' => $one('Créer mon site', '{nom} est gratuit et réservé aux adhérents de {association} à jour de cotisation.' . (setting('lien_association') ? ' [Voir le site de l\'association](' . setting('lien_association') . ')' : '') . ' Votre site reste un brouillon tant que vous ne le mettez pas en ligne.'),
         'certificat' => $one('Vérifier un certificat', 'Saisissez le numéro inscrit sous le QR code.', "Vérifiez un certificat d'authenticité à partir de son numéro."),
         'signaler' => $one('Signaler un contenu', 'Œuvre copiée, contenu illégal, usurpation : dites-nous ce qui ne va pas et sur quelle page.'),
+        'contact' => $one('Contact', 'Une question sur {association}, une invitation perdue, un projet ? Écrivez-nous. Pour joindre un artiste, passez par son site.', 'Écrire à {association}.'),
+        'guide' => ['Bien démarrer', '', [
+            ['type' => 'intro', 'texte' => 'De la première photo à la mise en ligne, comptez une petite heure. Votre site reste un brouillon tant que vous ne l\'ouvrez pas.'],
+            ['type' => 'titre', 'titre' => '1. Photographiez vos œuvres'],
+            ['type' => 'texte', 'texte' => "- Placez-vous à la lumière du jour, sans soleil direct ni flash\n- Tenez l'appareil bien en face, au centre de l'œuvre\n- Recadrez au bord de la toile ou du papier\n- Ajoutez un détail ou une vue d'ensemble : jusqu'à huit images par œuvre\n\nUn téléphone récent suffit. Vous pouvez envoyer la photo d'origine, elle est réduite toute seule."],
+            ['type' => 'titre', 'titre' => '2. Accrochez une première œuvre'],
+            ['type' => 'texte', 'texte' => "Dans [Œuvres](/espace), choisissez « Ajouter une œuvre ». Une image et un titre suffisent ; la technique, les dimensions, l'année et le prix peuvent venir plus tard. Trois à cinq œuvres font déjà un bel accrochage. Les flèches de la liste changent leur ordre."],
+            ['type' => 'titre', 'titre' => '3. Présentez-vous et choisissez un thème'],
+            ['type' => 'texte', 'texte' => "Tout est dans [Apparence et textes](/espace/site). Écrivez une phrase d'accueil et quelques lignes de biographie, puis essayez les thèmes : l'aperçu change aussitôt. Vos expositions se notent dans [Parcours](/espace/parcours)."],
+            ['type' => 'titre', 'titre' => '4. Mettez votre site en ligne'],
+            ['type' => 'texte', 'texte' => "Regardez l'aperçu, puis choisissez « Mettre en ligne » en haut de votre espace. Vous pouvez revenir au brouillon à tout moment, et continuer à modifier un site ouvert."],
+            ['type' => 'titre', 'titre' => 'Ensuite'],
+            ['type' => 'question', 'titre' => 'Comment vais-je recevoir les demandes ?', 'texte' => "Les visiteurs vous écrivent depuis votre site. Le message arrive par e-mail et dans [Messages](/espace/messages). Répondez directement à l'e-mail : votre adresse n'est visible qu'à partir de là."],
+            ['type' => 'question', 'titre' => 'Comment annoncer une exposition ?', 'texte' => "Ajoutez-la dans [Agenda](/espace/agenda) : elle paraît sur votre site et dans l'agenda commun. Une [actualité](/espace/actualites) peut aussi partir par e-mail aux personnes qui vous suivent."],
+            ['type' => 'question', 'titre' => 'Que puis-je imprimer ?', 'texte' => "Des cartels avec QR code et un portfolio en PDF, depuis [Imprimer](/espace/imprimer)."],
+            ['type' => 'question', 'titre' => 'Comment faire un certificat pour une œuvre vendue ?', 'texte' => "Dans [Certificats](/espace/certificats), choisissez l'œuvre et remplissez la fiche. Imprimez le PDF, signez-le et remettez-le à l'acheteur. Son QR code permet de vérifier que le certificat vient bien de vous."],
+            ['type' => 'question', 'titre' => 'Et si ma cotisation se termine ?', 'texte' => "Votre site reste ouvert {delai} jours, puis il est masqué. Rien n'est effacé : il revient dès que votre renouvellement est enregistré."],
+            ['type' => 'question', 'titre' => 'Je suis bloqué, qui peut m\'aider ?', 'texte' => '[Écrivez à l\'association](/contact) en décrivant ce que vous vouliez faire et ce qui s\'affiche.'],
+        ]],
         'mentions' => ['Mentions légales', '', [
             ['type' => 'titre', 'titre' => 'Éditeur'], ['type' => 'texte', 'texte' => "{editeur}\n{adresse}\n{contact}"],
             ['type' => 'titre', 'titre' => 'Direction de la publication'], ['type' => 'texte', 'texte' => '{directeur}'],
@@ -87,8 +106,8 @@ function default_page(string $slug): array {
         ]],
         'confidentialite' => ['Confidentialité', '', [
             ['type' => 'titre', 'titre' => 'Données des artistes'], ['type' => 'texte', 'texte' => "E-mail, mot de passe (enregistré sous forme chiffrée irréversible), contenus du site. Elles servent à fournir le service et sont conservées jusqu'à la suppression du compte."],
-            ['type' => 'titre', 'titre' => 'Données des adhérents'], ['type' => 'texte', 'texte' => "Nom, e-mail et date de fin de cotisation, transmis par {association} pour ouvrir et maintenir l'accès au service."],
-            ['type' => 'titre', 'titre' => 'Données des visiteurs'], ['type' => 'texte', 'texte' => "Les messages envoyés depuis un site (nom, e-mail, texte) sont transmis à l'artiste concerné et conservés jusqu'à ce qu'il les supprime. Les signalements sont conservés un an après leur traitement."],
+            ['type' => 'titre', 'titre' => 'Données des adhérents'], ['type' => 'texte', 'texte' => "Nom, e-mail et date de fin de cotisation, transmis par {association} pour ouvrir et maintenir l'accès au service. L'adresse sert aussi à envoyer les relances et les annonces de l'association ; chaque annonce contient un lien pour ne plus en recevoir."],
+            ['type' => 'titre', 'titre' => 'Données des visiteurs'], ['type' => 'texte', 'texte' => "Les messages envoyés depuis un site (nom, e-mail, texte) sont transmis à l'artiste concerné et conservés jusqu'à ce qu'il les supprime. Les signalements et les messages envoyés à l'association depuis la page Contact sont conservés un an après leur traitement."],
             ['type' => 'titre', 'titre' => 'Cookies'], ['type' => 'texte', 'texte' => "Deux cookies, posés seulement à la connexion d'un artiste ou de l'équipe : l'un garde la session ouverte, l'autre reconnaît l'appareil pour prévenir en cas de connexion inhabituelle. Aucun traceur publicitaire, aucun cookie de mesure d'audience, aucun cookie pour les visiteurs."],
             ['type' => 'titre', 'titre' => 'Mesure des visites'], ['type' => 'texte', 'texte' => 'Nous comptons les pages vues par jour pour chaque site, sans cookie et sans profil. Pour ne pas compter deux fois la même personne, une empreinte de son adresse IP, différente chaque jour, est gardée 24 heures environ.'],
             ['type' => 'titre', 'titre' => 'Abonnés aux actualités'], ['type' => 'texte', 'texte' => "L'adresse e-mail des personnes qui suivent un artiste sert uniquement à leur envoyer ses actualités, après confirmation. Chaque message contient un lien de désinscription, qui efface l'adresse. L'artiste voit le nombre d'abonnés, pas leurs adresses."],
@@ -96,7 +115,7 @@ function default_page(string $slug): array {
             ['type' => 'titre', 'titre' => 'Vidéos'], ['type' => 'texte', 'texte' => "Les vidéos sont lues chez YouTube ou Vimeo. Rien n'est chargé chez eux avant que vous ne lanciez la lecture ; ils appliquent ensuite leurs propres règles."],
             ['type' => 'titre', 'titre' => 'Sécurité des comptes'], ['type' => 'texte', 'texte' => "Les connexions et les actions de l'équipe sont inscrites dans un journal avec l'adresse IP, conservé douze mois. Pour les visiteurs, une empreinte de l'adresse IP limite les envois répétés ; l'adresse elle-même n'est pas enregistrée par l'application."],
             ['type' => 'titre', 'titre' => 'E-mails envoyés'], ['type' => 'texte', 'texte' => 'Le contenu des e-mails envoyés par le site est effacé après 30 jours, leur trace (destinataire, objet, date) après 90 jours.'],
-            ['type' => 'titre', 'titre' => 'Sauvegardes'], ['type' => 'texte', 'texte' => 'Une copie de la base de données est gardée 30 jours au plus.'],
+            ['type' => 'titre', 'titre' => 'Sauvegardes'], ['type' => 'texte', 'texte' => 'Les copies de la base de données et les images effacées sont gardées 30 jours au plus.'],
             ['type' => 'titre', 'titre' => 'Vos droits'], ['type' => 'texte', 'texte' => "Vous pouvez accéder à vos données, les corriger, les effacer ou vous opposer à leur traitement en écrivant à l'éditeur ({contact}), et saisir la CNIL."],
         ]],
         default => ['', '', []],
@@ -109,7 +128,8 @@ function content(string $slug): ?array {
     return isset(BUILT_IN[$slug]) ? default_page($slug) : null;
 }
 /** Les tables des pages existent-elles ? Non juste après une mise à jour des fichiers, tant que la base n'a pas suivi. */
-function pages_ready(): bool { return (int) setting('schema') >= 2; }
+function db_ready(int $v): bool { return (int) setting('schema') >= $v; }
+function pages_ready(): bool { return db_ready(2); }
 /** Remplace les repères comme {association} par les réglages. */
 function fill(string $s): string {
     static $m = null;

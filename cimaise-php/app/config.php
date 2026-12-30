@@ -32,6 +32,7 @@ const SETTINGS = [
     'smtp_compte' => '',
     'smtp_secret' => '',
     'mail_par_heure' => '150',
+    'contact_email' => '',
     'legal_editeur' => 'À compléter : nom de l\'association, forme juridique, numéro RNA ou SIREN',
     'legal_adresse' => 'À compléter : adresse postale',
     'legal_email' => 'À compléter : adresse e-mail de contact',
