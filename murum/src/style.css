@@ -158,7 +158,7 @@ html:not(.js) .tete{height:auto;flex-wrap:wrap;padding-block:12px}html:not(.js) 
 .cartel{padding:6px 9px 5px}
 .manifeste,.encre,.fiche,.contact,.lieux>section{grid-template-columns:minmax(0,1fr)}
 .encre figure{min-height:0;aspect-ratio:4/3}
-.vue,.sept .vue:nth-child(n){grid-column:1/-1}
+.vue,.sept .vue:nth-child(n):nth-child(n){grid-column:1/-1}
 .planche{columns:2 140px}
 .lecteur{aspect-ratio:4/5}
 .presse li{grid-template-columns:auto 1fr}.presse .quoi{grid-column:1/-1}
