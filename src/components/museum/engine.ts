@@ -5,7 +5,7 @@ import { WALLS, frameColors, imageUrl, type Exhibition, type FrameId, type Room,
 import { buildRoom, frameGeometry, lightScene, onWall, planRoom, wallAxes, wallFinish } from "./architecture";
 import { solveLighting, type LightScene, type Lighting } from "./lighting";
 import { Materials, floors, type SurfaceName } from "./materials";
-import { PhotoRenderer, SAMPLES, type PhotoRoom } from "./photo";
+import { PhotoRenderer, SAMPLES, TIME_LIMIT, type PhotoRoom } from "./photo";
 import { detour, pushOut, type Solid } from "./obstacles";
 import { GAP, spans, type RoomSpan } from "./plan-geometry";
 import { labelTexture, panelTexture, shadowTexture } from "./textures";
@@ -70,6 +70,7 @@ export class MuseumEngine {
   private still = 0;
   private tracing = false;
   private tracedFor = 0;
+  private finished = false;
   private redraw = false;
   private mats: Materials;
   private floors: THREE.Mesh[] = [];
@@ -180,7 +181,11 @@ export class MuseumEngine {
   }
 
   /** Active ou coupe le rendu photo à l'arrêt. */
-  setPhoto(on: boolean) { this.photoOn = on; this.dirty = true; }
+  setPhoto(on: boolean) {
+    this.photoOn = on;
+    this.dirty = true;
+    if (on && !this.photo && !this.preparing) void this.preparePhoto(); // demandé par le visiteur : sans attendre
+  }
 
   private stopPhoto() {
     this.photo?.dispose();
@@ -719,23 +724,25 @@ export class MuseumEngine {
     const p = this.photo;
     const loading = this.arts.some((a) => Math.abs(a.room - this.room) <= 2 && a.state === "loading");
     if (this.photoOn && !p && !this.preparing && !loading && this.still > 1200) void this.preparePhoto();
-    if (p && this.photoOn && !this.tracing && !loading && this.still > 600) {
+    if (p && this.photoOn && !this.tracing && !loading && this.still > 350) {
       p.start(this.camera, this.arts[this.focused]?.material ?? null);
       this.tracing = true;
       this.tracedFor = 0;
-    } else if (p && this.tracing && p.samples < SAMPLES) {
-      if (p.step(now)) {
-        // L'image évolue de moins en moins : inutile de la débruiter à chaque passe.
-        if ([3, 5, 8, 12, 20, 32].includes(p.samples) || p.samples % 32 === 0) this.redraw = true;
-        this.events.onPhoto?.(p.samples / SAMPLES);
-      }
-      // Carte graphique trop lente : on revient au rendu temps réel seul, sauf « ?hd ».
+      this.finished = false;
+    } else if (p && this.tracing && !this.finished) {
+      const hd = new URLSearchParams(location.search).has("hd");
       this.tracedFor += Math.min(ms, 2000);
-      if (this.tracedFor > 5000 && p.samples < 4 && !document.hidden && !new URLSearchParams(location.search).has("hd")) return this.stopPhoto();
+      const pass = p.step(now);
+      this.finished = p.samples >= SAMPLES || (!hd && this.tracedFor > TIME_LIMIT);
+      // Carte graphique trop lente pour une image propre : on revient au rendu temps réel seul, sauf « ?hd ».
+      if (this.finished && p.samples < 4 && !document.hidden) return this.stopPhoto();
+      // L'image évolue de moins en moins : inutile de la débruiter à chaque passe.
+      if (this.finished || (pass && ([2, 3, 4, 6, 9, 12, 20].includes(p.samples) || p.samples % 32 === 0))) this.redraw = true;
+      if (pass || this.finished) this.events.onPhoto?.(this.finished ? 1 : Math.max(p.samples / SAMPLES, hd ? 0 : this.tracedFor / TIME_LIMIT));
     }
     if (!this.redraw) return;
     this.redraw = false;
-    const k = this.tracing && p ? clamp((p.samples - 2) / 10, 0, 1) : 0;
+    const k = this.tracing && p ? clamp((p.samples - 1) / 5, 0, 1) : 0;
     this.draw(k * k * (3 - 2 * k));
   }
 

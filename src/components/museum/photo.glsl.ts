@@ -208,7 +208,7 @@ void main() {
   vec3 facing = - d;
   bool glossy = true, seen = false;   // le rayon vient de l'œil ou d'un reflet : il voit les verrières
   int bounce = 0;
-  for ( int step = 0; step < 8 && bounce < 4; step ++ ) {
+  for ( int step = 0; step < 8 && bounce < BOUNCES; step ++ ) {
     Hit h;
     if ( ! trace( o, d, spread, travelled, h ) ) {
       if ( glossy ) sum += through * skyFrom( o, d );

@@ -10,7 +10,10 @@ export type PhotoRole = "skip" | "art" | "label";
 
 /** Téléphones et tablettes : textures et finesse réduites, pour ménager mémoire et batterie. */
 const light = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-export const SAMPLES = light ? 96 : 192;
+/** Passes par image : le débruiteur fait le reste. */
+export const SAMPLES = light ? 16 : 64;
+/** Une image n'est jamais calculée plus longtemps que cela, en millisecondes. */
+export const TIME_LIMIT = 5000;
 const SIZE = light ? 512 : 1024;
 const pause = () => new Promise((ok) => setTimeout(ok));
 
@@ -64,9 +67,9 @@ export class PhotoRenderer {
   private canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
   private sent = false;
   /** Hauteur des bandes, en lignes : petite au départ, elle grandit si la carte graphique suit. */
-  private rows = 24;
-  private fence: WebGLSync | null = null;
-  private sentAt = 0;
+  private rows = 48;
+  private queue: { fence: WebGLSync; rows: number }[] = [];
+  private lastDone = 0;
   private tile = 0;
 
   static supported(renderer: THREE.WebGLRenderer) {
@@ -78,6 +81,7 @@ export class PhotoRenderer {
     const common = { glslVersion: THREE.GLSL3, vertexShader: quadVertex, depthTest: false, depthWrite: false };
     this.tracer = new THREE.RawShaderMaterial({
       ...common, fragmentShader: traceFragment, blending: THREE.NoBlending,
+      defines: { BOUNCES: light ? 3 : 4 },
       uniforms: Object.fromEntries(["attrs", "records", "surfaceMap", "reliefMap", "artMap", "labelMap", "lightMaps", "focusMap", "skyMap", "previous", "previousAlbedo", "previousNormal"].map((k) => [k, { value: null }])),
     });
     Object.assign(this.tracer.uniforms, {
@@ -322,24 +326,29 @@ export class PhotoRenderer {
   }
 
   /**
-   * Calcule une bande d'image, dès que la carte graphique a fini la précédente. La hauteur des bandes suit le temps
-   * réellement mesuré, pour n'occuper qu'une partie de chaque image affichée. Vrai si une passe complète est prête.
+   * Garde la carte graphique occupée sans la noyer : deux bandes en attente au plus, d'une trentaine de millisecondes
+   * chacune. Leur hauteur suit le débit réellement constaté. Vrai si une passe complète vient d'être lancée.
    */
   step(now: number) {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    if (this.fence) {
-      const state = gl.clientWaitSync(this.fence, 0, 0);
-      if (state === gl.TIMEOUT_EXPIRED) return false;
-      gl.deleteSync(this.fence);
-      this.fence = null;
-      // La fin n'est constatée qu'à l'image suivante : au-delà d'une image et demie, la bande était trop haute.
-      const spent = now - this.sentAt;
-      this.rows = spent > 26 ? Math.max(8, this.rows * Math.max(0.3, 18 / spent)) : Math.min(this.targets[0].height, this.rows * 1.12);
+    let done = 0;
+    while (this.queue.length && gl.clientWaitSync(this.queue[0].fence, 0, 0) !== gl.TIMEOUT_EXPIRED) {
+      const { fence, rows } = this.queue.shift()!;
+      gl.deleteSync(fence);
+      done += rows;
     }
-    if (this.samples >= SAMPLES) return false;
-    const complete = this.part();
-    this.sentAt = now;
-    this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (done) {
+      const spent = Math.max(4, now - this.lastDone);
+      this.rows = THREE.MathUtils.clamp((done * 30) / spent, Math.max(8, this.rows * 0.4), Math.min(this.targets[0].height, this.rows * 2));
+      this.lastDone = now;
+    }
+    if (!this.queue.length) this.lastDone = now;
+    let complete = false;
+    while (this.queue.length < 2 && this.samples < SAMPLES) {
+      const { rows, pass } = this.part();
+      complete ||= pass;
+      this.queue.push({ fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!, rows });
+    }
     gl.flush();
     return complete;
   }
@@ -355,11 +364,12 @@ export class PhotoRenderer {
     next.scissor.set(0, from, next.width, to - from);
     this.draw(this.tracer, next);
     this.tile = to;
-    if (to < next.height) return false;
+    const rows = to - from;
+    if (to < next.height) return { rows, pass: false };
     this.tile = 0;
     this.samples++;
     this.targets.reverse();
-    return true;
+    return { rows, pass: true };
   }
 
   /** Affiche l'image accumulée par-dessus la vue temps réel. */
