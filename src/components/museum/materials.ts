@@ -1,9 +1,9 @@
 // Matériaux photographiés (Poly Haven, CC0) éclairés par la carte de lumière de la salle.
 import * as THREE from "three";
-import type { FloorId } from "@/lib/museum/types";
+import type { FloorId, WallMaterialId } from "@/lib/museum/types";
 import type { LightMap } from "./lighting";
 
-export type SurfaceName = "platre" | "beton-mur" | "brique" | "parquet" | "chevrons" | "beton" | "marbre" | "terrazzo" | "chene" | "cuir";
+export type SurfaceName = WallMaterialId | "parquet" | "chevrons" | "beton" | "terrazzo" | "damier" | "tomettes" | "moquette" | "chene" | "cuir";
 type Spec = { size: number; albedo: [number, number, number]; rough: number; normal: number };
 
 /** size : taille réelle du motif en mètres. albedo : couleur moyenne linéaire, pour les rebonds de lumière. */
@@ -16,6 +16,18 @@ export const surfaces: Record<SurfaceName, Spec> = {
   beton: { size: 2.5, albedo: [0.35, 0.34, 0.325], rough: 0.34, normal: 0.2 },
   marbre: { size: 1.5, albedo: [0.62, 0.59, 0.52], rough: 0.35, normal: 0.25 },
   terrazzo: { size: 2, albedo: [0.51, 0.49, 0.46], rough: 0.7, normal: 0.15 },
+  chaux: { size: 4, albedo: [0.77, 0.77, 0.77], rough: 1, normal: 0.7 },
+  "brique-peinte": { size: 1.8, albedo: [0.79, 0.79, 0.79], rough: 0.9, normal: 1 },
+  pierre: { size: 3, albedo: [0.61, 0.53, 0.4], rough: 0.95, normal: 0.9 },
+  moellons: { size: 2, albedo: [0.465, 0.39, 0.29], rough: 1.2, normal: 1.1 },
+  cedre: { size: 1.3, albedo: [0.43, 0.23, 0.1], rough: 1, normal: 0.8 },
+  noyer: { size: 1.1, albedo: [0.2, 0.096, 0.048], rough: 0.8, normal: 0.6 },
+  corten: { size: 2.6, albedo: [0.207, 0.066, 0.026], rough: 1, normal: 0.7 },
+  velours: { size: 0.9, albedo: [0.68, 0.68, 0.68], rough: 1.2, normal: 0.6 },
+  ardoise: { size: 2.6, albedo: [0.083, 0.087, 0.094], rough: 0.95, normal: 0.7 },
+  damier: { size: 2.4, albedo: [0.334, 0.319, 0.292], rough: 0.45, normal: 0.3 },
+  tomettes: { size: 1.7, albedo: [0.375, 0.118, 0.055], rough: 0.7, normal: 0.6 },
+  moquette: { size: 0.7, albedo: [0.55, 0.55, 0.55], rough: 1.3, normal: 0.9 },
   chene: { size: 1.2, albedo: [0.37, 0.21, 0.1], rough: 1, normal: 0.6 },
   cuir: { size: 0.4, albedo: [0.066, 0.026, 0.012], rough: 0.85, normal: 1 },
 };
@@ -34,8 +46,8 @@ vec3 CustomToneMapping( vec3 color ) {
   return mix( color, vec3( next ), 1.0 - 1.0 / ( 0.15 * ( peak - next ) + 1.0 ) );
 }`);
 
-/** Un sol : une matière et, au besoin, une teinte (lasure, béton coloré dans la masse). */
-export const floors: Record<FloorId, { surface: SurfaceName; tint: string }> = {
+/** Un sol : une matière et, au besoin, une teinte (lasure, béton coloré dans la masse) et un autre poli. */
+export const floors: Record<FloorId, { surface: SurfaceName; tint: string; rough?: number }> = {
   parquet: { surface: "parquet", tint: "#ffffff" },
   "parquet-fonce": { surface: "parquet", tint: "#806f66" },
   chevrons: { surface: "chevrons", tint: "#ffffff" },
@@ -44,6 +56,15 @@ export const floors: Record<FloorId, { surface: SurfaceName; tint: string }> = {
   "beton-noir": { surface: "beton", tint: "#74777b" },
   marbre: { surface: "marbre", tint: "#ffffff" },
   terrazzo: { surface: "terrazzo", tint: "#ffffff" },
+  "terrazzo-noir": { surface: "terrazzo", tint: "#76746f" },
+  "parquet-gris": { surface: "parquet", tint: "#c3cbd6" },
+  resine: { surface: "platre", tint: "#eceae5", rough: 0.32 },
+  damier: { surface: "damier", tint: "#ffffff" },
+  dalles: { surface: "pierre", tint: "#f3f1ee", rough: 0.6 },
+  ardoise: { surface: "ardoise", tint: "#ffffff", rough: 0.75 },
+  tomettes: { surface: "tomettes", tint: "#d8cfcc" },
+  moquette: { surface: "moquette", tint: "#94979b" },
+  "moquette-rouge": { surface: "moquette", tint: "#8a3432" },
 };
 
 export type Mirror = { map: { value: THREE.Texture | null }; matrix: { value: THREE.Matrix4 }; on: { value: number } };

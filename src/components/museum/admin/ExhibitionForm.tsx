@@ -4,27 +4,37 @@ import { useMemo, useState } from "react";
 import { saveExhibition } from "@/app/admin/musee/actions";
 import { applyDecor, decorOf, presetOf, type Decor } from "@/lib/museum/environments";
 import { compose } from "@/lib/museum/layout";
-import type { Artist, Exhibition, Work } from "@/lib/museum/types";
+import { roomSizes, type Artist, type Exhibition, type SizeId, type Work } from "@/lib/museum/types";
 import { DecorPicker } from "./DecorPicker";
 import { ActionForm, Field } from "./forms";
+import { SizePicker } from "./SizePicker";
 
 /** Décor de la future exposition, montré sur les œuvres de l'artiste choisi ou, à défaut, sur quelques œuvres du fonds. */
 function NewDecor({ works, artist }: { works: Work[]; artist: string }) {
   const [decor, setDecor] = useState<Decor>({ ...presetOf("verriere"), frame: "noir" });
+  const [size, setSize] = useState<SizeId | null>(null);
   const sample = useMemo(() => {
     const own = works.filter((w) => w.artistId === artist);
     return (own.length ? own : works).slice(0, 6);
   }, [works, artist]);
   const byId = useMemo(() => Object.fromEntries(sample.map((w) => [w.id, w])), [sample]);
-  const base = useMemo(() => ({ ...compose(sample, () => "apercu")[0], name: "Votre exposition" }), [sample]);
+  const base = useMemo(() => ({ ...compose(sample, () => "apercu", undefined, size ? roomSizes[size] : undefined)[0], name: "Votre exposition" }), [sample, size]);
   const room = useMemo(() => applyDecor(base, decor), [base, decor]);
   return (
+    <>
+    <section className="mt-12 border-t border-line-m pt-8">
+      <h2 className="text-2xl">Taille des salles</h2>
+      <p className="mb-6 mt-1.5 max-w-2xl text-sm leading-relaxed text-mute-m">Le musée crée le nombre de salles qu&apos;il faut pour vos œuvres. Chaque salle peut ensuite avoir ses propres dimensions.</p>
+      <input type="hidden" name="size" value={size ?? ""} />
+      <SizePicker value={size} onPick={setSize} auto />
+    </section>
     <section className="mt-12 border-t border-line-m pt-8">
       <h2 className="text-2xl">Décor</h2>
       <p className="mb-6 mt-1.5 max-w-2xl text-sm leading-relaxed text-mute-m">Il sera repris dans toutes les salles. Tout reste modifiable ensuite, salle par salle.</p>
       <input type="hidden" name="decor" value={JSON.stringify(decorOf(decor))} />
       <DecorPicker decor={decor} room={room} works={byId} onChange={(p) => setDecor((d) => ({ ...d, ...p }))} />
     </section>
+    </>
   );
 }
 

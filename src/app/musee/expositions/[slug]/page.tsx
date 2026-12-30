@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { StatueBand, statuesOf } from "@/components/museum/StatueBand";
 import { WallElevation, bestWall } from "@/components/museum/WallElevation";
 import { WorkFigure } from "@/components/museum/WorkFigure";
 import { getPublished, listArtists } from "@/lib/museum/data";
@@ -20,11 +21,12 @@ export default async function ExhibitionPage({ params }: PageProps<"/musee/expos
   if (!expo) notFound();
   const artist = expo.artistId ? (await listArtists()).find((a) => a.id === expo.artistId) : undefined;
   const wall = bestWall(expo);
+  const statues = statuesOf(expo.rooms, expo.works);
   const stops = tour(expo);
   const visit = `/musee/expositions/${expo.slug}/visite`;
   return (
     <>
-      {wall && <Link href={visit} aria-label="Entrer dans l'exposition" className="block"><WallElevation expo={expo} {...wall} className="block h-[56vh] min-h-72 w-full" /></Link>}
+      {(wall || statues.length > 0) && <Link href={visit} aria-label="Entrer dans l'exposition" className="block">{wall ? <WallElevation expo={expo} {...wall} className="block h-[56vh] min-h-72 w-full" /> : <StatueBand works={statues} className="h-[56vh] min-h-72 w-full" />}</Link>}
       <div className="grid gap-x-12 gap-y-8 px-5 pt-8 sm:px-8 md:grid-cols-[1.6fr_1fr]">
         <div>
           <h1 className="text-4xl sm:text-6xl">{expo.title}</h1>

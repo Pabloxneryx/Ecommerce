@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { saveRoom } from "@/app/admin/musee/actions";
 import { applyDecor, decorOf, wallTone } from "@/lib/museum/environments";
-import { DOOR_HEIGHT, DOOR_WIDTH, EYE_LINE, PANEL, autoHang, clamp, conflicts, doorSpan, freeSpot, frameWidth, hangHeight, itemsOnWall, round, wallLength, workSize, type Doors } from "@/lib/museum/layout";
-import { WALLS, dimensions, imageUrl, limits, wallNames, type Placement, type Room, type WallId, type Work } from "@/lib/museum/types";
+import { DOOR_HEIGHT, DOOR_WIDTH, EYE_LINE, PANEL, autoHang, baseHeight, clamp, conflicts, doorSpan, floorConflicts, freeFloor, freeSpot, frameWidth, hangHeight, isSculpture, itemsOnWall, placeStatues, resizeRoom, round, wallLength, workSize, type Doors } from "@/lib/museum/layout";
+import { WALLS, baseNames, baseTones, dimensions, imageUrl, limits, roomSizes, sizeOf, wallNames, type BaseId, type Placement, type Room, type RoomSize, type Statue, type WallId, type Work } from "@/lib/museum/types";
 import { FrameShape } from "../FrameShape";
 import { DecorPicker, FramePicker } from "./DecorPicker";
+import { FloorPlan } from "./FloorPlan";
 import { Field } from "./forms";
+import { SizePicker } from "./SizePicker";
 
 type Props = { expoId: string; number: number; initial: Room; works: Work[]; doors: Doors; elsewhere: Record<string, number> };
 
@@ -17,6 +19,8 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
   const [savedRoom, setSavedRoom] = useState(initial);
   const [past, setPast] = useState<Room[]>([]);
   const [wall, setWall] = useState<WallId>(() => WALLS.find((w) => initial.placements.some((p) => p.wall === w)) ?? "N");
+  /** Vue du dessus, pour les sculptures. */
+  const [plan, setPlan] = useState(() => initial.sculptures.length > 0 && !initial.placements.length);
   const [selected, setSelected] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [note, setNote] = useState("");
@@ -29,7 +33,9 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
   const len = wallLength(room, wall);
   const door = doorSpan(room, wall, doors);
   const bad = conflicts(room, wall, byId, doors);
-  const current = room.placements.find((p) => p.workId === selected && p.wall === wall);
+  const badFloor = floorConflicts(room, byId, doors);
+  const current = plan ? undefined : room.placements.find((p) => p.workId === selected && p.wall === wall);
+  const statue = plan ? room.sculptures.find((s) => s.workId === selected && byId[s.workId]) : undefined;
   const panelHere = room.panelWall === wall;
 
   useEffect(() => {
@@ -91,9 +97,19 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
     if (step) { e.preventDefault(); commit(moved(room, id, x + step[0], y + step[1])); }
     if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(id); }
   };
-  const remove = (id: string) => { setSelected(null); if (id === "panel") patch({ panelWall: null }); else patch({ placements: room.placements.filter((p) => p.workId !== id) }); };
+  const remove = (id: string) => { setSelected(null); if (id === "panel") patch({ panelWall: null }); else patch({ placements: room.placements.filter((p) => p.workId !== id), sculptures: room.sculptures.filter((s) => s.workId !== id) }); };
+  const setStatue = (s: Statue, from = room): Room => ({ ...from, sculptures: from.sculptures.map((x) => (x.workId === s.workId ? s : x)) });
+  const openWall = (w: WallId) => { setPlan(false); setWall(w); setSelected(null); };
 
+  const stand = (work: Work) => {
+    const s = freeFloor(room, work, byId, doors, 0.3);
+    setPlan(true);
+    if (!s) return setNote(work.heightCm / 100 + 0.2 > room.height ? `« ${work.title} » est plus haute que la salle. Augmentez la hauteur sous plafond.` : `Plus assez de place au sol pour « ${work.title} ». Agrandissez la salle ou déplacez une autre sculpture.`);
+    commit({ ...room, sculptures: [...room.sculptures, s] });
+    setSelected(work.id);
+  };
   const hang = (work: Work, target = wall) => {
+    setPlan(false);
     const frame = room.placements.find((p) => p.workId === work.id)?.frame ?? room.frame;
     const { w, h } = workSize(work, frame);
     const others = { ...room, placements: room.placements.filter((p) => p.workId !== work.id) };
@@ -106,8 +122,24 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
   const auto = () => {
     const hung = WALLS.flatMap((w) => room.placements.filter((p) => p.wall === w && byId[p.workId]).sort((a, b) => a.x - b.x));
     const result = autoHang(room, hung.map((p) => byId[p.workId]), doors, Object.fromEntries(hung.map((p) => [p.workId, p.frame])));
+    const floor = placeStatues(result.room, room.sculptures.flatMap((s) => byId[s.workId] ?? []), doors);
+    result.rest.push(...floor.rest);
+    // Socles et orientations choisis à la main sont conservés.
+    result.room = { ...result.room, sculptures: floor.room.sculptures.map((s) => { const old = room.sculptures.find((o) => o.workId === s.workId)!; return { ...old, x: s.x, z: s.z }; }) };
     if (result.rest.length) return setNote(`La salle est trop petite : ${result.rest.length} œuvre${result.rest.length > 1 ? "s" : ""} ne tien${result.rest.length > 1 ? "nent" : "t"} pas. Agrandissez-la ou retirez des œuvres.`);
     commit(result.room);
+  };
+  /** Nouvelle taille : tout suit en proportion. Si des œuvres se gênent, la salle est répartie de nouveau. */
+  const resize = (size: Partial<RoomSize>) => {
+    const next = resizeRoom(room, size, byId);
+    const clash = (r: Room) => WALLS.some((w) => conflicts(r, w, byId, doors).size > 0) || floorConflicts(r, byId, doors).size > 0;
+    if (!clash(next) || clash(room)) return commit(next);
+    const hung = WALLS.flatMap((w) => next.placements.filter((p) => p.wall === w && byId[p.workId]).sort((a, b) => a.x - b.x));
+    const walls = autoHang(next, hung.map((p) => byId[p.workId]), doors, Object.fromEntries(hung.map((p) => [p.workId, p.frame])));
+    const floor = placeStatues(walls.room, next.sculptures.flatMap((s) => byId[s.workId] ?? []), doors);
+    const rest = walls.rest.length + floor.rest.length;
+    commit(rest ? next : floor.room);
+    setNote(rest ? `Cette taille est trop juste pour toutes les œuvres : ${rest} ne tien${rest > 1 ? "nent" : "t"} pas. Retirez-en ou choisissez une salle plus grande.` : "Les œuvres ont été réparties de nouveau dans la salle.");
   };
   const save = () => start(async () => {
     const sent = room;
@@ -122,7 +154,7 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
   });
 
   const needle = q.trim().toLowerCase();
-  const library = works.filter((w) => !room.placements.some((p) => p.workId === w.id) && (!needle || `${w.title} ${w.artistName ?? ""} ${w.year}`.toLowerCase().includes(needle)));
+  const library = works.filter((w) => !room.placements.some((p) => p.workId === w.id) && !room.sculptures.some((s) => s.workId === w.id) && (!needle || `${w.title} ${w.artistName ?? ""} ${w.year}`.toLowerCase().includes(needle)));
 
   return (
     <>
@@ -139,18 +171,27 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
 
       <div className="mt-2 grid gap-8 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0">
-          <div className="flex flex-wrap gap-px" role="tablist" aria-label="Murs">
+          <div className="flex flex-wrap gap-px" role="tablist" aria-label="Murs et sol">
             {WALLS.map((w) => {
               const n = room.placements.filter((p) => p.wall === w).length;
               const issue = conflicts(room, w, byId, doors).size > 0;
               return (
-                <button key={w} type="button" role="tab" aria-selected={wall === w} onClick={() => { setWall(w); setSelected(null); }} className={`cursor-pointer px-4 py-3 text-sm font-semibold ${wall === w ? "bg-ink-m text-white" : "bg-white hover:text-signal"}`}>
+                <button key={w} type="button" role="tab" aria-selected={!plan && wall === w} onClick={() => openWall(w)} className={`cursor-pointer px-4 py-3 text-sm font-semibold ${!plan && wall === w ? "bg-ink-m text-white" : "bg-white hover:text-signal"}`}>
                   {wallNames[w]} <span className="tabular-nums opacity-60">{n}</span>{issue && <span className="ml-1.5 text-red-500" title="Accrochage à revoir">!</span>}
                 </button>
               );
             })}
+            <button type="button" role="tab" aria-selected={plan} onClick={() => { setPlan(true); setSelected(null); }} className={`cursor-pointer px-4 py-3 text-sm font-semibold ${plan ? "bg-ink-m text-white" : "bg-white hover:text-signal"}`}>
+              Au sol <span className="tabular-nums opacity-60">{room.sculptures.length}</span>{badFloor.size > 0 && <span className="ml-1.5 text-red-500" title="Emplacement à revoir">!</span>}
+            </button>
           </div>
-          <svg
+          {plan && (
+            <FloorPlan
+              room={room} works={byId} doors={doors} selected={selected} onSelect={setSelected} onRemove={remove} onWall={openWall}
+              onDrag={(s) => setRoom((r) => setStatue(s, r))} onDrop={(before) => { setPast((p) => [...p.slice(-49), before]); setNote(""); }} onNudge={(s) => commit(setStatue(s))}
+            />
+          )}
+          {!plan && <svg
             ref={svg} viewBox={`-0.15 -0.15 ${len + 0.3} ${room.height + 0.6}`} className="block max-h-[62vh] w-full touch-none select-none bg-[#cfd3d1]"
             onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target as Element).hasAttribute("data-wall")) setSelected(null); }}
           >
@@ -183,12 +224,13 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
                 </g>
               );
             })}
-          </svg>
+          </svg>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-mute-m">Glissez une œuvre pour la déplacer. Au clavier : flèches (Maj pour 1 cm), Suppr pour décrocher. Ligne bleue : hauteur du regard.</p>
-            <button type="button" className="m-btn-line" onClick={auto} disabled={!room.placements.length}>Répartir toute la salle</button>
+            <p className="max-w-xl text-xs leading-relaxed text-mute-m">{plan ? "Salle vue de dessus. Glissez une sculpture pour la déplacer ; sa pointe indique la face avant. Au clavier : flèches (Maj pour 5 cm), Suppr pour retirer. Cliquez sur un mur pour l'ouvrir." : "Glissez une œuvre pour la déplacer. Au clavier : flèches (Maj pour 1 cm), Suppr pour décrocher. Ligne bleue : hauteur du regard."}</p>
+            <button type="button" className="m-btn-line" onClick={auto} disabled={!room.placements.length && !room.sculptures.length}>Répartir toute la salle</button>
           </div>
-          {bad.size > 0 && <p className="mt-2 text-sm font-semibold text-red-700">Les éléments encadrés en rouge se chevauchent, dépassent du mur ou masquent un passage.</p>}
+          {plan && badFloor.size > 0 && <p className="mt-2 text-sm font-semibold text-red-700">Les sculptures en rouge se touchent, dépassent de la salle ou bloquent un passage.</p>}
+          {!plan && bad.size > 0 && <p className="mt-2 text-sm font-semibold text-red-700">Les éléments encadrés en rouge se chevauchent, dépassent du mur ou masquent un passage.</p>}
 
           {current && byId[current.workId] && (
             <section className="mt-5 grid gap-5 bg-white p-5 sm:grid-cols-[1fr_auto] sm:items-end" aria-label="Œuvre sélectionnée">
@@ -203,18 +245,29 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
             </section>
           )}
 
+          {statue && <StatueCard key={statue.workId} work={byId[statue.workId]} statue={statue} room={room} onChange={(s) => commit(setStatue(s))} onRemove={() => remove(statue.workId)} />}
+
+          <section className="mt-10 border-t border-line-m pt-7">
+            <h2 className="mb-1.5 text-xl">Taille de la salle</h2>
+            <p className="mb-5 text-sm text-mute-m">Choisissez un format ou saisissez vos dimensions. Les œuvres suivent.</p>
+            <SizePicker value={sizeOf(room)} onPick={(id) => { if (id) { const { width, depth, height } = roomSizes[id]; resize({ width, depth, height }); } }} />
+            <div className="mt-5 grid max-w-xl grid-cols-3 gap-4">
+              {([["width", "Largeur (m)"], ["depth", "Profondeur (m)"], ["height", "Hauteur (m)"]] as const).map(([k, l]) => <Meters key={k} label={l} value={room[k]} min={limits[k][0]} max={limits[k][1]} onChange={(v) => resize({ [k]: v })} />)}
+            </div>
+          </section>
+
           <section className="mt-10 border-t border-line-m pt-7">
             <h2 className="mb-1.5 text-xl">Décor</h2>
             <p className="mb-6 text-sm text-mute-m">L&apos;aperçu montre vos réglages avant l&apos;enregistrement, sans les passages vers les autres salles. Cliquez sur une œuvre pour la sélectionner.</p>
             <DecorPicker
-              decor={decorOf(room)} room={room} works={byId} wall={wall} onWall={(w) => { setWall(w); setSelected(null); }}
+              decor={decorOf(room)} room={room} works={byId} wall={wall} onWall={openWall}
               onChange={(p) => commit(applyDecor(room, p))}
-              onPick={(id) => { const p = room.placements.find((x) => x.workId === id); if (p) { setWall(p.wall); setSelected(id); } }}
+              onPick={(id) => { const p = room.placements.find((x) => x.workId === id); if (p) { openWall(p.wall); setSelected(id); } else if (room.sculptures.some((s) => s.workId === id)) { setPlan(true); setSelected(id); } }}
             />
           </section>
 
-          <section className="mt-10 grid gap-x-10 gap-y-5 border-t border-line-m pt-7 lg:grid-cols-2">
-            <div className="space-y-5">
+          <section className="mt-10 grid gap-x-10 gap-y-5 border-t border-line-m pt-7">
+            <div className="max-w-xl space-y-5">
               <Field label="Nom de la salle"><input className="m-input" maxLength={120} value={room.name} onChange={(e) => patch({ name: e.target.value })} /></Field>
               <Field label="Texte mural" hint={`${room.text.length}/700 caractères`}><textarea className="m-input" rows={5} maxLength={700} value={room.text} onChange={(e) => patch({ text: e.target.value })} /></Field>
               <Field label="Emplacement du texte">
@@ -224,7 +277,7 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
                   const x = freeSpot({ ...room, panelWall: null }, w, byId, doors, PANEL.width);
                   if (x === null) return setNote("Plus assez de place pour le texte sur ce mur.");
                   commit({ ...room, panelWall: w, panelX: x });
-                  setWall(w);
+                  openWall(w);
                   setSelected("panel");
                 }}>
                   <option value="">Ne pas afficher</option>
@@ -232,26 +285,21 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
                 </select>
               </Field>
             </div>
-            <div className="space-y-5">
-              <div className="grid grid-cols-3 gap-4">
-                {([["width", "Largeur (m)"], ["depth", "Profondeur (m)"], ["height", "Hauteur (m)"]] as const).map(([k, l]) => <Meters key={k} label={l} value={room[k]} min={limits[k][0]} max={limits[k][1]} onChange={(v) => patch({ [k]: v })} />)}
-              </div>
-            </div>
           </section>
         </div>
 
-        <aside aria-label="Œuvres à accrocher">
-          <h2 className="text-xl">Œuvres à accrocher</h2>
-          <p className="mt-1.5 text-sm text-mute-m">Cliquez pour accrocher sur : {wallNames[wall].toLowerCase()}.</p>
+        <aside aria-label="Œuvres à placer">
+          <h2 className="text-xl">Œuvres à placer</h2>
+          <p className="mt-1.5 text-sm text-mute-m">Cliquez : un tableau s&apos;accroche sur le {wallNames[wall].toLowerCase()}, une sculpture se pose au sol.</p>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Rechercher une œuvre" className="m-input mt-3" />
           <ul className="mt-3 grid max-h-[70vh] grid-cols-2 gap-3 overflow-y-auto p-0.5 sm:grid-cols-4 xl:grid-cols-2">
             {library.map((w) => (
               <li key={w.id}>
-                <button type="button" onClick={() => hang(w)} className="group block w-full cursor-pointer bg-white text-left text-xs">
+                <button type="button" onClick={() => (isSculpture(w) ? stand(w) : hang(w))} className="group block w-full cursor-pointer bg-white text-left text-xs">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={imageUrl(w.image, "small")} alt="" loading="lazy" className="aspect-square w-full object-cover" />
                   <span className="block px-2 pt-1.5 font-semibold leading-snug group-hover:text-signal">{w.title}</span>
-                  <span className="block px-2 pb-2 text-mute-m">{elsewhere[w.id] ? `Déjà en salle ${elsewhere[w.id]}` : dimensions(w)}</span>
+                  <span className="block px-2 pb-2 text-mute-m">{elsewhere[w.id] ? `Déjà en salle ${elsewhere[w.id]}` : isSculpture(w) ? `Sculpture, ${dimensions(w)}` : dimensions(w)}</span>
                 </button>
               </li>
             ))}
@@ -263,6 +311,49 @@ export function RoomEditor({ expoId, number, initial, works, doors, elsewhere }:
   );
 }
 
+/** Réglages d'une sculpture : socle, orientation et position. */
+function StatueCard({ work, statue: s, room, onChange, onRemove }: { work: Work; statue: Statue; room: Room; onChange: (s: Statue) => void; onRemove: () => void }) {
+  const turn = (t: number) => onChange({ ...s, turn: ((Math.round(t) % 360) + 360) % 360 });
+  const pickBase = (base: BaseId) => onChange({ ...s, base, baseHeight: base === "estrade" ? 0.12 : s.base === "estrade" || s.baseHeight < 0.2 ? round(clamp(1.5 - work.heightCm / 200, 0.3, 1.1)) : s.baseHeight });
+  const free = room.height - baseHeight(s) - work.heightCm / 100;
+  return (
+    <section className="mt-5 grid gap-6 bg-white p-5" aria-label="Sculpture sélectionnée">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><p className="font-semibold">{work.title}</p><p className="text-sm text-mute-m">{dimensions(work)}</p>{free < 0 && <p className="mt-1 text-sm font-semibold text-red-700">Elle dépasse le plafond : baissez le socle ou rehaussez la salle.</p>}</div>
+        <button type="button" className="m-btn-line" onClick={onRemove}>Retirer de la salle</button>
+      </div>
+      <fieldset>
+        <legend className="text-sm font-semibold">Présentation</legend>
+        <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))] gap-3">
+          {(Object.keys(baseNames) as BaseId[]).map((b) => (
+            <button key={b} type="button" aria-pressed={s.base === b} onClick={() => pickBase(b)} className="group flex cursor-pointer flex-col text-left">
+              <svg viewBox="0 0 60 48" className={`block w-full bg-[#cdd1ce] ${s.base === b ? "outline-2 outline-offset-2 outline-signal" : ""}`} aria-hidden="true">
+                <rect y="42" width="60" height="6" fill="#a5a9a4" />
+                {b === "colonne" ? <path d="M21 42v-2.5h2.5V24H21v-2.5h18V24h-2.5v15.5H39V42z" fill={baseTones[b]} /> : b !== "aucun" && <rect x={b === "estrade" ? 12 : 21} y={b === "estrade" ? 38 : 22} width={b === "estrade" ? 36 : 18} height={b === "estrade" ? 4 : 20} fill={baseTones[b]} />}
+                <path transform={`translate(30 ${b === "aucun" ? 42 : b === "estrade" ? 38 : 22})`} d="M-6 0c0-5 3-6 3.5-8.5-1.7-1-2.500-3-2-5.5.5-2.5 2.5-4 4.5-4s4 1.5 4.5 4c.5 2.5-.3 4.5-2 5.5C3-6 6-5 6 0z" fill="#5c6065" />
+              </svg>
+              <span className="mt-1.5 block text-xs leading-snug group-hover:text-signal">{baseNames[b]}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <div className="grid gap-5 sm:grid-cols-[repeat(3,minmax(0,1fr))]">
+        {s.base !== "aucun" && <Meters label="Hauteur du socle (m)" value={s.baseHeight} min={limits.base[0]} max={limits.base[1]} onChange={(v) => onChange({ ...s, baseHeight: v })} />}
+        <Meters label="Depuis le mur de gauche (m)" value={round(s.x + room.width / 2)} max={room.width} onChange={(v) => onChange({ ...s, x: round(v - room.width / 2) })} />
+        <Meters label="Depuis le mur du fond (m)" value={round(s.z + room.depth / 2)} max={room.depth} onChange={(v) => onChange({ ...s, z: round(v - room.depth / 2) })} />
+      </div>
+      <div>
+        <p className="text-sm font-semibold" id="orientation">Orientation</p>
+        <div className="mt-2 flex flex-wrap items-center gap-px">
+          <button type="button" className="m-chip" onClick={() => turn(s.turn - 15)} aria-label="Tourner de 15 degrés vers la gauche">↺ 15°</button>
+          <button type="button" className="m-chip" onClick={() => turn(s.turn + 15)} aria-label="Tourner de 15 degrés vers la droite">↻ 15°</button>
+          {([["Face à l'entrée", 0], ["Face au mur de droite", 90], ["Face au fond", 180], ["Face au mur de gauche", 270]] as const).map(([l, a]) => <button key={a} type="button" aria-pressed={s.turn === a} className={`m-chip ${s.turn === a ? "text-signal" : ""}`} onClick={() => turn(a)}>{l}</button>)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** Champ en mètres, validé en quittant le champ ou avec Entrée : on peut saisir librement, virgule comprise. */
 function Meters({ label, value, min, max, onChange }: { label: string; value: number; min?: number; max?: number; onChange: (v: number) => void }) {
   const [text, setText] = useState<string | null>(null);
@@ -270,7 +361,7 @@ function Meters({ label, value, min, max, onChange }: { label: string; value: nu
     if (text === null) return;
     const n = Number(text.replace(",", "."));
     setText(null);
-    if (text.trim() && Number.isFinite(n)) { const v = round(clamp(n, min ?? 0, max ?? 30)); if (v !== value) onChange(v); }
+    if (text.trim() && Number.isFinite(n)) { const v = round(clamp(n, min ?? 0, max ?? limits.depth[1])); if (v !== value) onChange(v); }
   };
   return (
     <Field label={label} hint={min !== undefined ? `${min.toLocaleString("fr-FR")} à ${max}` : undefined}>

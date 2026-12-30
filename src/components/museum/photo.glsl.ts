@@ -87,6 +87,7 @@ bool trace( vec3 o, vec3 d, float spread, float travelled, out Hit h ) {
   h.color = m0.rgb; h.kind = m0.a; h.rough = m1.x; h.metal = m1.y; h.alpha = 1.0; h.height = h.p.y;
   // tg.w : taille d'une unité de texture en mètres
   float footprint = 0.45 * ( travelled + t ) * spread / max( 0.12, abs( dot( ng, d ) ) ) / max( 1e-5, tg.w );
+  if ( m3.w > 0.5 ) h.color *= tg.xyz * b.x + attr( f.y, 1 ).xyz * b.y + attr( f.z, 1 ).xyz * b.z;
   if ( m2.x > - 0.5 ) {
     vec4 c = textureLod( surfaceMap, vec3( uv.xy, m2.x ), log2( max( 1.0, footprint * float( textureSize( surfaceMap, 0 ).x ) ) ) );
     h.color *= c.rgb;
@@ -97,7 +98,7 @@ bool trace( vec3 o, vec3 d, float spread, float travelled, out Hit h ) {
     h.rough *= r.b; h.metal *= r.a;
     vec2 xy = ( r.rg * 2.0 - 1.0 ) * m1.z;
     vec3 T = tg.xyz - n * dot( tg.xyz, n );
-    if ( dot( T, T ) > 1e-6 && m1.z > 0.0 ) {
+    if ( dot( T, T ) > 1e-6 && m1.z > 0.0 && m3.w < 0.5 ) {
       T = normalize( T );
       // Signe de la bitangente porté par la longueur de la tangente (1 ou 2).
       vec3 B = cross( n, T ) * ( dot( tg.xyz, tg.xyz ) > 2.0 ? - 1.0 : 1.0 );

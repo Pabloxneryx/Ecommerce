@@ -1,5 +1,7 @@
 "use client";
 
+import { encode, type SculptureMesh } from "../sculpture/format";
+
 async function decode(file: File): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -37,4 +39,15 @@ export async function uploadImage(file: File): Promise<{ id: string; ratio: numb
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? `envoi refusé (${res.status})`);
   return { id: body.id, ratio };
+}
+
+/** Envoie une sculpture au format compact. */
+export async function uploadModel(mesh: SculptureMesh): Promise<string> {
+  let body = await encode(mesh);
+  if (body.size > 4_000_000) body = await encode({ ...mesh, map: null, uv: null });
+  if (body.size > 4_000_000) throw new Error("ce modèle reste trop lourd après compression");
+  const res = await fetch("/admin/musee/modeles", { method: "POST", body, headers: { "Content-Type": "application/octet-stream" } });
+  const reply = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(reply.error ?? `envoi refusé (${res.status})`);
+  return reply.id;
 }

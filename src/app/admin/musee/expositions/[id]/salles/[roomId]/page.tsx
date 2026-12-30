@@ -15,7 +15,7 @@ export default async function RoomPage({ params }: PageProps<"/admin/musee/expos
   const [expo, works] = await Promise.all([getExhibitionById(id), listWorks()]);
   const index = expo?.rooms.findIndex((r) => r.id === roomId) ?? -1;
   if (!expo || index < 0) notFound();
-  const elsewhere = expo.rooms.flatMap((r, i) => (i === index ? [] : r.placements.map((p) => [p.workId, i + 1] as const)));
+  const elsewhere = expo.rooms.flatMap((r, i) => (i === index ? [] : [...r.placements, ...r.sculptures].map((p) => [p.workId, i + 1] as const)));
   return (
     <>
       <p className="mb-3 text-sm"><Link href={`/admin/musee/expositions/${id}`} className="text-mute-m hover:text-signal">← {expo.title}</Link></p>

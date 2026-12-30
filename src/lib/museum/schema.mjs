@@ -78,4 +78,16 @@ export const museumUpgrades = [
   `alter table museum_rooms add column if not exists environment text not null default 'verriere'`,
   `alter table museum_rooms add column if not exists wall_colors jsonb not null default '{}'`,
   `alter table museum_rooms add column if not exists frame text`,
+  `alter table museum_rooms add column if not exists wall_material text`,
+  `alter table museum_rooms add column if not exists wall_materials jsonb not null default '{}'`,
+  `alter table museum_rooms add column if not exists sculptures jsonb not null default '[]'`,
+  `alter table museum_works add column if not exists kind text not null default 'tableau'`,
+  `alter table museum_works add column if not exists depth_cm real not null default 0`,
+  `alter table museum_works add column if not exists model text`,
+  `alter table museum_works add column if not exists finish text not null default 'origine'`,
+  `create table if not exists museum_models (
+    id uuid primary key default gen_random_uuid(),
+    bytes bytea not null,
+    created_at timestamptz not null default now()
+  )`,
 ];

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { StatueBand, statuesOf } from "@/components/museum/StatueBand";
 import { WallElevation, bestWall } from "@/components/museum/WallElevation";
 import { Submit } from "@/components/museum/admin/forms";
 import { isAdmin } from "@/lib/admin";
@@ -32,10 +33,11 @@ export default async function MuseumAdmin() {
       <ul className="mt-8 border-t border-line-m">
         {expos.map((e, i) => {
           const wall = bestWall(e);
+          const statues = statuesOf(e.rooms, e.works);
           return (
             <li key={e.id} className="grid gap-x-8 gap-y-3 border-b border-line-m py-5 md:grid-cols-[20rem_1fr_auto] md:items-center">
               <Link href={`/admin/musee/expositions/${e.id}`} tabIndex={-1} aria-hidden className="block">
-                {wall ? <WallElevation expo={e} {...wall} className="block h-32 w-full" /> : <span className="grid h-32 place-items-center bg-line-m text-sm text-mute-m">Rien d&apos;accroché</span>}
+                {wall ? <WallElevation expo={e} {...wall} className="block h-32 w-full" /> : statues.length ? <StatueBand works={statues} className="h-32 w-full" /> : <span className="grid h-32 place-items-center bg-line-m text-sm text-mute-m">Rien d&apos;accroché</span>}
               </Link>
               <div>
                 <h2 className="text-2xl"><Link href={`/admin/musee/expositions/${e.id}`} className="hover:text-signal">{e.title}</Link></h2>

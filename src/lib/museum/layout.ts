@@ -1,6 +1,6 @@
 // Géométrie des salles : fonctions pures partagées par le site, l'éditeur et le moteur 3D.
 import { applyDecor, type Decor } from "./environments";
-import { WALLS, limits, type Exhibition, type FrameId, type Placement, type Room, type WallId, type Work } from "./types";
+import { WALLS, limits, type BaseId, type Exhibition, type FrameId, type Placement, type Room, type RoomSize, type Statue, type WallId, type Work } from "./types";
 
 export const DOOR_WIDTH = 2.4;
 export const DOOR_HEIGHT = 2.8;
@@ -127,6 +127,8 @@ export function autoHang(room: Room, works: Work[], doors: Doors, frames: Record
   };
   let best = attempt(["W", "N", "E"], 0.9);
   if (best.rest.length) best = attempt(WALLS, 0.6);
+  // Un cabinet se remplit plus serré qu'une grande salle.
+  if (best.rest.length) best = attempt(WALLS, 0.35);
   return {
     room: { ...room, placements: best.placements, panelWall: best.panel?.wall ?? null, panelX: best.panel?.x ?? room.panelX },
     rest: best.rest,
@@ -152,40 +154,182 @@ export const round = (n: number) => Math.round(n * 100) / 100;
 export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 export function newRoom(id: string, name: string): Room {
-  return { id, name, text: "", environment: "verriere", width: 9, depth: 10, height: 4.6, wallColor: "#e9e8e3", wallColors: {}, floor: "parquet", lighting: "jour", frame: "noir", panelWall: "W", panelX: 1.5, placements: [] };
+  return { id, name, text: "", environment: "verriere", width: 9, depth: 10, height: 4.6, wallColor: "#e9e8e3", wallColors: {}, wallMaterial: null, wallMaterials: {}, floor: "parquet", lighting: "jour", frame: "noir", panelWall: "W", panelX: 1.5, placements: [], sculptures: [] };
 }
 
-/** Compose des salles complètes à partir d'une liste d'œuvres (environ six par salle). */
-export function compose(works: Work[], makeId: () => string, decor?: Partial<Decor>): Room[] {
-  const count = Math.max(1, Math.ceil(works.length / 7));
-  const rooms: Room[] = [];
-  for (let i = 0; i < count; i++) {
-    const chunk = works.slice(Math.round((i * works.length) / count), Math.round(((i + 1) * works.length) / count));
+/* ---------- Sculptures ---------- */
+
+/** Débord du socle autour de la sculpture, et hauteur imposée. */
+const baseShape: Record<BaseId, { margin: number; height?: number }> = {
+  blanc: { margin: 0.07 }, noir: { margin: 0.07 }, pierre: { margin: 0.08 }, bois: { margin: 0.07 }, colonne: { margin: 0.05 }, estrade: { margin: 0.35 }, aucun: { margin: 0, height: 0 },
+};
+/** Emprise du socle au sol, dans le repère de la sculpture (en mètres). */
+export function baseSize(work: Work, base: BaseId) {
+  const { margin } = baseShape[base];
+  const [w, d] = [work.widthCm / 100 + 2 * margin, work.depthCm / 100 + 2 * margin];
+  return base === "colonne" ? { w: Math.hypot(w, d) * 0.86, d: Math.hypot(w, d) * 0.86 } : { w, d };
+}
+export const baseHeight = (s: Pick<Statue, "base" | "baseHeight">) => baseShape[s.base].height ?? s.baseHeight;
+
+/** Présentation conseillée : une petite pièce monte à hauteur du regard, une grande reste près du sol. */
+export function defaultBase(work: Work, room?: Room): Pick<Statue, "base" | "baseHeight"> {
+  const h = work.heightCm / 100;
+  if (h > 1.7) return { base: "estrade", baseHeight: 0.12 };
+  const top = room ? room.height - h - 0.4 : 9;
+  const dark = room && ["noire", "atelier"].includes(room.environment);
+  return { base: dark ? "noir" : "blanc", baseHeight: round(clamp(Math.min(1.5 - h / 2, top), 0.12, 1.2)) };
+}
+
+/** Rectangle occupé au sol, rotation comprise. */
+export function footprint(work: Work, s: Pick<Statue, "x" | "z" | "turn" | "base">) {
+  const { w, d } = baseSize(work, s.base);
+  const [sin, cos] = [Math.abs(Math.sin((s.turn * Math.PI) / 180)), Math.abs(Math.cos((s.turn * Math.PI) / 180))];
+  const [hw, hd] = [(w * cos + d * sin) / 2, (w * sin + d * cos) / 2];
+  return { x0: s.x - hw, x1: s.x + hw, z0: s.z - hd, z1: s.z + hd };
+}
+
+/** Marge minimale jusqu'aux murs, aux passages et aux autres sculptures : négative si la place est mauvaise. */
+function clearance(room: Room, work: Work, s: Pick<Statue, "x" | "z" | "turn" | "base">, others: ReturnType<typeof footprint>[], doors: Doors) {
+  const f = footprint(work, s);
+  const gap = (o: ReturnType<typeof footprint>) => Math.max(o.x0 - f.x1, f.x0 - o.x1, o.z0 - f.z1, f.z0 - o.z1);
+  const list = [room.width / 2 + f.x0, room.width / 2 - f.x1, room.depth / 2 + f.z0, room.depth / 2 - f.z1, ...others.map(gap)];
+  const half = DOOR_WIDTH / 2;
+  // Un passage reste dégagé sur 1,20 m.
+  if (doors.north) list.push(gap({ x0: -half, x1: half, z0: -room.depth / 2 - 1, z1: -room.depth / 2 + 1.2 }));
+  if (doors.south) list.push(gap({ x0: -half, x1: half, z0: room.depth / 2 - 1.2, z1: room.depth / 2 + 1 }));
+  return Math.min(...list);
+}
+
+/** Sculptures qui se touchent, dépassent de la salle (murs ou plafond) ou bloquent un passage. */
+export function floorConflicts(room: Room, works: Record<string, Work>, doors: Doors): Set<string> {
+  const list = room.sculptures.filter((s) => works[s.workId]);
+  return new Set(list.filter((s) => {
+    const work = works[s.workId];
+    const others = list.filter((o) => o !== s).map((o) => footprint(works[o.workId], o));
+    return clearance(room, work, s, others, doors) < -0.001 || baseHeight(s) + work.heightCm / 100 > room.height;
+  }).map((s) => s.workId));
+}
+
+/** Meilleure place libre au sol : le centre d'abord, puis le plus loin possible des murs et des autres sculptures. Null si rien ne convient. */
+export function freeFloor(room: Room, work: Work, works: Record<string, Work>, doors: Doors, need = 0.55): Statue | null {
+  const look = defaultBase(work, room);
+  if (look.baseHeight + work.heightCm / 100 > room.height - 0.1) return null;
+  const others = room.sculptures.filter((s) => works[s.workId] && s.workId !== work.id).map((s) => footprint(works[s.workId], s));
+  let best: Statue | null = null;
+  let score = -Infinity;
+  const step = Math.max(0.25, Math.min(room.width, room.depth) / 24);
+  const [nx, nz] = [Math.floor(room.width / 2 / step), Math.floor(room.depth / 2 / step)];
+  for (let i = -nx; i <= nx; i++) for (let j = -nz; j <= nz; j++) {
+    const s = { workId: work.id, x: round(i * step), z: round(j * step), turn: 0, ...look };
+    // À distance égale, on préfère l'axe de la salle.
+    const open = clearance(room, work, s, others, doors);
+    if (open <= need) continue;
+    // Depuis l'entrée, deux sculptures dans la même file se cachent.
+    const me = footprint(work, s);
+    const hidden = others.some((o) => me.x0 < o.x1 + 0.2 && me.x1 > o.x0 - 0.2) ? 0.9 : 0;
+    const v = open - hidden - Math.abs(s.x) * 0.02 - Math.abs(s.z) * 0.01;
+    if (v > score + 0.001) { score = v; best = s; }
+  }
+  return best;
+}
+
+/** Disposition en quinconce : la plus grande pièce au fond dans l'axe, les autres de part et d'autre. */
+function staggered(room: Room, i: number, n: number) {
+  if (n === 1) return { x: 0, z: 0 };
+  if (n === 2) return { x: (i ? 1 : -1) * room.width * 0.2, z: (i ? 1 : -1) * room.depth * 0.06 };
+  if (i === 0) return { x: 0, z: -room.depth * 0.2 };
+  const rows = Math.ceil((n - 1) / 2);
+  const row = Math.floor((i - 1) / 2);
+  return { x: (i % 2 ? -1 : 1) * room.width * 0.25, z: rows === 1 ? room.depth * 0.1 : -room.depth * 0.08 + (room.depth * 0.36 * row) / (rows - 1) };
+}
+
+/** Pose les sculptures une à une. `rest` : celles qui n'ont pas trouvé de place. */
+export function placeStatues(room: Room, list: Work[], doors: Doors): { room: Room; rest: Work[] } {
+  const works = Object.fromEntries(list.map((w) => [w.id, w]));
+  let next: Room = { ...room, sculptures: [] };
+  const rest: Work[] = [];
+  const sorted = [...list].sort((a, b) => b.widthCm * b.depthCm - a.widthCm * a.depthCm);
+  for (const [i, w] of sorted.entries()) {
+    const at = staggered(room, i, sorted.length);
+    const look = defaultBase(w, room);
+    const wish: Statue = { workId: w.id, x: round(at.x), z: round(at.z), turn: 0, ...look };
+    const taken = next.sculptures.map((x) => footprint(works[x.workId], x));
+    const fits = look.baseHeight + w.heightCm / 100 <= room.height - 0.1 && clearance(next, w, wish, taken, doors) > 0.55;
+    const s = fits ? wish : freeFloor(next, w, works, doors);
+    if (s) next = { ...next, sculptures: [...next.sculptures, s] }; else rest.push(w);
+  }
+  return { room: next, rest };
+}
+
+/* ---------- Dimensions ---------- */
+
+/** Change les dimensions d'une salle. Chaque œuvre garde sa position relative sur son mur ou au sol. */
+export function resizeRoom(room: Room, size: Partial<RoomSize>, works: Record<string, Work>): Room {
+  const next = { ...room, ...size };
+  const [kx, kz] = [next.width / room.width, next.depth / room.depth];
+  const along = (wall: WallId) => (wall === "N" || wall === "S" ? kx : kz);
+  const fit = (x: number, w: number, wall: WallId) => { const len = wallLength(next, wall); return round(clamp(x * along(wall), w / 2, Math.max(w / 2, len - w / 2))); };
+  next.placements = room.placements.map((p) => {
+    const size = works[p.workId] && workSize(works[p.workId], p.frame);
+    if (!size) return p;
+    return { ...p, x: fit(p.x, size.w, p.wall), y: round(clamp(p.y, size.h / 2 + 0.05, Math.max(size.h / 2 + 0.05, next.height - size.h / 2 - 0.05))) };
+  });
+  if (room.panelWall) next.panelX = fit(room.panelX, PANEL.width, room.panelWall);
+  next.sculptures = room.sculptures.map((s) => ({ ...s, x: round(s.x * kx), z: round(s.z * kz) }));
+  return next;
+}
+
+export const isSculpture = (w: Work) => w.kind === "sculpture";
+
+/** Accroche et pose une liste d'œuvres dans une salle. */
+function fill(room: Room, works: Work[], doors: Doors) {
+  const frames = Object.fromEntries(works.map((w) => [w.id, room.frame]));
+  const walls = autoHang(room, works.filter((w) => !isSculpture(w)), doors, frames);
+  const floor = placeStatues(walls.room, works.filter(isSculpture), doors);
+  return { room: floor.room, rest: [...walls.rest, ...floor.rest] };
+}
+
+/**
+ * Compose des salles complètes à partir d'une liste d'œuvres. Sans format imposé : environ sept tableaux et trois sculptures par salle,
+ * agrandie au besoin. Avec un format : autant de salles de cette taille qu'il en faut.
+ */
+export function compose(works: Work[], makeId: () => string, decor?: Partial<Decor>, size?: RoomSize): Room[] {
+  const hung = works.filter((w) => !isSculpture(w)).length;
+  const least = Math.max(1, Math.ceil(hung / 7), Math.ceil((works.length - hung) / 3));
+  const build = (count: number) => Array.from({ length: count }, (_, i) => {
+    const chunk = [false, true].flatMap((k) => { const l = works.filter((w) => isSculpture(w) === k); return l.slice(Math.round((i * l.length) / count), Math.round(((i + 1) * l.length) / count)); });
     const doors = doorsOf(i, count);
     const tallest = Math.max(0, ...chunk.map((w) => w.heightCm / 100));
     const empty = newRoom(makeId(), `Salle ${i + 1}`);
-    const base = decor ? applyDecor(empty, decor) : { ...empty, wallColor: ["#e9e8e3", "#6d8078", "#4a6076"][i % 3] };
-    base.height = clamp(round(Math.max(base.height, tallest + 1.4)), ...limits.height);
-    const frames = Object.fromEntries(chunk.map((w) => [w.id, base.frame]));
-    let result = autoHang(base, chunk, doors, frames);
-    for (let d = base.depth + 2; result.rest.length && d <= limits.depth[1]; d += 2) {
-      result = autoHang({ ...base, depth: d, width: Math.min(limits.width[1], base.width + (d - base.depth) / 2) }, chunk, doors, frames);
+    let base = decor ? applyDecor(empty, decor) : { ...empty, wallColor: ["#e9e8e3", "#6d8078", "#4a6076"][i % 3] };
+    if (size) base = { ...base, width: size.width, depth: size.depth, height: size.height };
+    base.height = clamp(round(Math.max(base.height, tallest + (size ? 0.7 : 1.4))), ...limits.height);
+    let result = fill(base, chunk, doors);
+    const fits = result.rest.length === 0;
+    for (let d = base.depth + 2; result.rest.length && (!size || count >= works.length) && d <= limits.depth[1]; d += 2) {
+      result = fill({ ...base, depth: d, width: Math.min(limits.width[1], base.width + (d - base.depth) / 2) }, chunk, doors);
     }
-    rooms.push(result.room);
+    return { room: result.room, fits };
+  });
+  if (!size) return build(least).map((r) => r.room);
+  for (let count = 1; ; count++) {
+    const rooms = build(count);
+    if (count >= works.length || rooms.every((r) => r.fits)) return rooms.map((r) => r.room);
   }
-  return rooms;
 }
 
-export type Stop = { room: number; placement: Placement; work: Work };
+/** Étape de la visite : une œuvre accrochée (placement) ou une sculpture (statue). */
+export type Stop = { room: number; work: Work } & ({ placement: Placement; statue?: undefined } | { placement?: undefined; statue: Statue });
 
-/** Parcours de visite : salle par salle, dans le sens horaire. */
-export function tour(expo: Exhibition): Stop[] {
-  return expo.rooms.flatMap((room, i) =>
-    WALLS.flatMap((wall) =>
+/** Parcours de visite : salle par salle, les murs dans le sens horaire puis les sculptures. */
+export function tour(expo: Pick<Exhibition, "rooms" | "works">): Stop[] {
+  return expo.rooms.flatMap((room, i): Stop[] => [
+    ...WALLS.flatMap((wall) =>
       room.placements
         .filter((p) => p.wall === wall && expo.works[p.workId])
         .sort((a, b) => a.x - b.x)
         .map((placement) => ({ room: i, placement, work: expo.works[placement.workId] })),
     ),
-  );
+    ...room.sculptures.filter((s) => expo.works[s.workId]).sort((a, b) => b.z - a.z || a.x - b.x).map((statue) => ({ room: i, statue, work: expo.works[statue.workId] })),
+  ]);
 }

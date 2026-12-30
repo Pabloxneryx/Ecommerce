@@ -1,6 +1,7 @@
 // Contenu de démonstration : œuvres du domaine public, images en accès libre (CC0) du Metropolitan Museum of Art.
-import { autoHang, doorsOf, newRoom } from "./layout";
-import type { Artist, Exhibition, FrameId, MuseumSettings, Room, Work } from "./types";
+// Sculptures : modèles 3D libres de droits (CC0) de Poly Haven.
+import { autoHang, doorsOf, newRoom, placeStatues } from "./layout";
+import type { Artist, Exhibition, FinishId, FrameId, MuseumSettings, Room, Work } from "./types";
 
 export const demoSettings: MuseumSettings = {
   name: "Musée virtuel",
@@ -21,8 +22,12 @@ export const demoArtists: Artist[] = [
 ];
 
 const work = (id: number, artistSlug: string, title: string, year: string, heightCm: number, widthCm: number, description: string, technique = "Huile sur toile"): Work => ({
-  id: String(id), artistId: artistSlug, artistName: demoArtists.find((a) => a.slug === artistSlug)!.name, title, year, technique, widthCm, heightCm, description,
+  id: String(id), kind: "tableau", depthCm: 0, model: null, finish: "origine", artistId: artistSlug, artistName: demoArtists.find((a) => a.slug === artistSlug)!.name, title, year, technique, widthCm, heightCm, description,
   credit: "The Metropolitan Museum of Art, New York (CC0)", image: `demo:${id}`,
+});
+
+const sculpture = (id: string, title: string, technique: string, heightCm: number, widthCm: number, depthCm: number, finish: FinishId, description: string): Work => ({
+  id, kind: "sculpture", depthCm, model: `demo:${id}`, finish, artistId: null, artistName: null, title, year: "", technique, widthCm, heightCm, description, credit: "Modèle 3D : Poly Haven (CC0)", image: `demo:${id}`,
 });
 
 const vg = "vincent-van-gogh";
@@ -49,20 +54,24 @@ export const demoWorks: Work[] = [
   work(10159, "george-caleb-bingham", "Marchands de fourrures descendant le Missouri", "1845", 73.7, 92.7, "Une pirogue glisse dans la brume du matin. L'animal attaché à la proue intrigue depuis toujours les visiteurs."),
   work(10154, "albert-bierstadt", "Les montagnes Rocheuses, pic Lander", "1863", 186.7, 306.7, "Plus de trois mètres de large. Au premier plan, un campement shoshone au bord d'un lac.", "Huile sur toile"),
   work(10481, "frederic-edwin-church", "Le Cœur des Andes", "1859", 168, 302.9, "Exposé seul à New York en 1859, le tableau attira des milliers de visiteurs. On leur conseillait d'apporter des jumelles."),
+  sculpture("buste", "Buste à l'antique", "Marbre", 52, 27.4, 30.3, "origine", "Le visage se tourne sur le côté : faites-en le tour pour croiser son regard."),
+  sculpture("cheval", "Cheval cabré", "Bronze", 160, 118.6, 78.4, "bronze", "Tout le poids repose sur les postérieurs et la queue, qui touche le sol et stabilise l'ensemble."),
+  sculpture("taureau", "Tête de taureau", "Marbre blanc", 60, 42.5, 38.9, "marbre", "Les cornes prolongent la courbe du front. De profil, elles disparaissent presque."),
 ];
 
-const byId = (ids: number[]) => ids.map((id) => demoWorks.find((w) => w.id === String(id))!);
+const byId = (ids: (number | string)[]) => ids.map((id) => demoWorks.find((w) => w.id === String(id))!);
 
-function rooms(prefix: string, specs: (Partial<Room> & { name: string; text: string; ids: number[]; frame: FrameId })[]): Room[] {
-  return specs.map(({ ids, frame, ...spec }, i) => {
+function rooms(prefix: string, specs: (Partial<Room> & { name: string; text: string; ids: number[]; statues?: string[]; frame: FrameId })[]): Room[] {
+  return specs.map(({ ids, statues = [], frame, ...spec }, i) => {
     const works = byId(ids);
-    return autoHang({ ...newRoom(`${prefix}-${i + 1}`, spec.name), ...spec, frame }, works, doorsOf(i, specs.length), Object.fromEntries(works.map((w) => [w.id, frame]))).room;
+    const { room } = autoHang({ ...newRoom(`${prefix}-${i + 1}`, spec.name), ...spec, frame }, works, doorsOf(i, specs.length), Object.fromEntries(works.map((w) => [w.id, frame])));
+    return placeStatues(room, byId(statues), doorsOf(i, specs.length)).room;
   });
 }
 
 const expo = (e: Omit<Exhibition, "id" | "published" | "works">): Exhibition => ({
   ...e, id: e.slug, published: true,
-  works: Object.fromEntries(e.rooms.flatMap((r) => r.placements).map((p) => [p.workId, demoWorks.find((w) => w.id === p.workId)!])),
+  works: Object.fromEntries(e.rooms.flatMap((r) => [...r.placements, ...r.sculptures]).map((p) => [p.workId, demoWorks.find((w) => w.id === p.workId)!])),
 });
 
 export const demoExhibitions: Exhibition[] = [
@@ -81,6 +90,13 @@ export const demoExhibitions: Exhibition[] = [
     rooms: rooms("eau", [
       { name: "La haute mer", text: "Hokusai, Homer et Turner peignent la mer comme une force. Les hommes y sont minuscules, ou déjà partis.", ids: [45434, 11130, 437854, 11122], width: 10, depth: 10, height: 4.8, environment: "beton", wallColor: "#b0aea9", floor: "terrazzo", frame: "noir" },
       { name: "Les rives", text: "Lagune, fleuve, lac de montagne : ici l'eau est calme et sert de miroir.", ids: [437853, 436947, 10481, 10154, 10159], width: 12, depth: 12, height: 5.2, environment: "atelier", wallColor: "#8a6655", floor: "beton", frame: "or" },
+    ]),
+  }),
+  expo({
+    slug: "tourner-autour", kind: "selection", artistId: null, title: "Tourner autour", subtitle: "Trois sculptures à découvrir sous tous les angles",
+    intro: "Une sculpture ne se regarde pas d'un seul endroit. Trois pièces sont posées sous une verrière, avec assez d'espace pour marcher autour et voir la lumière changer sur les volumes.",
+    rooms: rooms("tour", [
+      { name: "L'orangerie", text: "Un buste, un cheval et une tête de taureau. Ouvrez une fiche, puis choisissez « Tourner autour ».", ids: [], statues: ["cheval", "buste", "taureau"], width: 10, depth: 14, height: 5, environment: "orangerie", floor: "dalles", wallMaterial: "chaux", wallColor: "#e6e4de", frame: "aucun" },
     ]),
   }),
 ];

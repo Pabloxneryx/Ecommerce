@@ -1,13 +1,15 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { DOOR_WIDTH, PANEL, clamp, doorsOf, frameWidth, tour, wallLength, type Stop } from "@/lib/museum/layout";
-import { WALLS, frameColors, imageUrl, type Exhibition, type FrameId, type Room, type WallId } from "@/lib/museum/types";
-import { buildRoom, frameGeometry, lightScene, onWall, planRoom, wallAxes, wallFinish } from "./architecture";
+import { DOOR_WIDTH, PANEL, baseHeight, clamp, doorsOf, footprint, frameWidth, tour, wallLength, type Stop } from "@/lib/museum/layout";
+import { WALLS, frameColors, imageUrl, modelUrl, type Exhibition, type FrameId, type Room, type WallId } from "@/lib/museum/types";
+import { buildRoom, frameGeometry, lightScene, onWall, planRoom, styles, wallAxes, wallFinish } from "./architecture";
 import { solveLighting, type LightScene, type Lighting } from "./lighting";
 import { Materials, floors, type SurfaceName } from "./materials";
 import { PhotoRenderer, SAMPLES, TIME_LIMIT, type PhotoRoom } from "./photo";
 import { detour, pushOut, type Solid } from "./obstacles";
 import { GAP, spans, type RoomSpan } from "./plan-geometry";
+import { loadSculpture, type SculptureMesh } from "./sculpture/format";
+import { baseSurface, buildStatue } from "./sculpture/statue";
 import { labelTexture, panelTexture, shadowTexture } from "./textures";
 
 const EYE = 1.6;
@@ -21,7 +23,10 @@ function wallFrame(s: RoomSpan, wall: WallId) {
 }
 
 type Prop = "canape" | "plante" | "suspension";
-const propsOf: Record<Room["environment"], Prop[]> = { galerie: [], verriere: ["plante"], salon: ["canape"], atelier: ["plante", "suspension"], beton: [] };
+const propsOf = (room: Room): Prop[] => {
+  const { seat, plants } = styles[room.environment];
+  return [...(seat === "canape" ? ["canape" as const] : []), ...(plants ? ["plante" as const] : []), ...(room.environment === "atelier" ? ["suspension" as const] : [])];
+};
 
 const GILT: [number, number][] = [[-0.06, 0.018], [0, 0.026], [0.06, 0.03], [0.12, 0.024], [0.2, 0.024], [0.34, 0.03], [0.5, 0.042], [0.62, 0.06], [0.7, 0.066], [0.8, 0.066], [0.86, 0.058], [0.9, 0.058], [0.96, 0.05], [1, 0.04], [1, 0]];
 const WOOD: [number, number][] = [[-0.08, 0.02], [0, 0.036], [0.1, 0.04], [0.85, 0.05], [0.96, 0.048], [1, 0.042], [1, 0]];
@@ -93,6 +98,8 @@ export class MuseumEngine {
   private pitch = 0;
   private eye = EYE;
   private eyeAim = EYE;
+  /** Tour d'une sculpture : centre, rayon, angle courant et angle restant. */
+  private orbit: { x: number; z: number; r: number; angle: number; left: number; pitch: number } | null = null;
   private aim: { yaw: number; pitch: number } | null = null;
   private path: { x: number; z: number }[] = [];
   private pathSpeed = 2.4;
@@ -137,17 +144,19 @@ export class MuseumEngine {
   /** Charge les matériaux, calcule la lumière et construit les salles. */
   async open() {
     const { rooms, works } = this.expo;
-    const names = rooms.flatMap((r): SurfaceName[] => [floors[r.floor].surface, ...WALLS.map((w) => wallFinish(r, w).surface), "platre", "chene", ...(r.environment === "salon" || r.environment === "beton" ? [] : ["cuir" as const])]);
+    const names = rooms.flatMap((r): SurfaceName[] => [floors[r.floor].surface, ...WALLS.map((w) => wallFinish(r, w).surface), "platre", "chene", styles[r.environment].ceiling.surface, ...(r.environment === "chapelle" ? ["noyer" as const] : []), ({ cuir: "cuir", canape: "platre", bois: "platre", beton: "beton-mur", pierre: r.environment === "palais" ? "marbre" : "pierre" } as const)[styles[r.environment].seat], ...r.sculptures.flatMap((s) => baseSurface(s) ?? [])]);
     let done = 0;
     const steps = rooms.length + 1;
     this.events.onProgress(0.05, 1);
     const plans = rooms.map((r) => planRoom(r, works));
     // La lumière se calcule pendant que les images se téléchargent.
     const lights = this.solve(rooms.map((r, i) => lightScene(r, works, doorsOf(i, rooms.length), plans[i])));
-    const wanted = [...new Set(rooms.flatMap((r) => propsOf[r.environment]))];
+    const wanted = [...new Set(rooms.flatMap(propsOf))];
+    // Une sculpture illisible ne doit pas fermer la salle non plus.
+    const meshes = new Map(await Promise.all(this.stops.filter((s) => s.statue && s.work.model).map(async (s) => [s.work.id, await loadSculpture(modelUrl(s.work.model!)).catch(() => null)] as const)));
     const [, , ...models] = await Promise.all([
       this.mats.load(names),
-      rooms.some((r) => r.environment === "atelier" || r.environment === "verriere") ? this.mats.texture("ciel", true) : null,
+      rooms.some((r) => styles[r.environment].sky) ? this.mats.texture("ciel", true) : null,
       // Un objet de décor manquant ne doit pas fermer la salle.
       ...wanted.map((n) => new GLTFLoader().loadAsync(`/musee/objets/${n}.glb`).then((g) => g.scene).catch(() => null)),
     ]);
@@ -156,7 +165,8 @@ export class MuseumEngine {
     for (const [i, room] of rooms.entries()) {
       const light = await lights[i];
       if (this.disposed) return;
-      this.buildRoom(room, i, plans[i], light, props);
+      await this.buildRoom(room, i, plans[i], light, props, meshes);
+      if (this.disposed) return;
       this.events.onProgress(++done / steps, 1);
       await new Promise((ok) => setTimeout(ok));
     }
@@ -218,7 +228,7 @@ export class MuseumEngine {
 
   private basic(params: THREE.MeshBasicMaterialParameters) { return this.track(new THREE.MeshBasicMaterial(params)); }
 
-  private buildRoom(room: Room, index: number, plan: ReturnType<typeof planRoom>, light: Lighting, props: Map<Prop, THREE.Object3D | null>) {
+  private async buildRoom(room: Room, index: number, plan: ReturnType<typeof planRoom>, light: Lighting, props: Map<Prop, THREE.Object3D | null>, meshes: Map<string, SculptureMesh | null>) {
     const s = this.spans[index];
     const doors = doorsOf(index, this.expo.rooms.length);
     const night = room.lighting === "soir";
@@ -234,9 +244,18 @@ export class MuseumEngine {
     this.pickables.push(built.floor, ...built.walls);
     this.scene.add(group);
 
-    this.stops.forEach((stop, i) => { if (stop.room === index) group.add(this.buildWork(stop, room, i, reflective, built.maps[stop.placement.wall])); });
+    for (const [i, stop] of this.stops.entries()) {
+      if (stop.room !== index) continue;
+      if (stop.placement) { group.add(this.buildWork(stop, room, i, reflective, built.maps[stop.placement.wall])); continue; }
+      const statue = await buildStatue(room, stop.statue, stop.work, meshes.get(stop.work.id) ?? null, { mats: this.mats, font: this.font, keep: (x) => this.track(x), reflective });
+      if (this.disposed) { this.trash.forEach((x) => x.dispose()); return; }
+      for (const t of statue.targets) { t.userData.stop = i; this.pickables.push(t); }
+      group.add(statue.group);
+      const f = footprint(stop.work, stop.statue);
+      this.solids.push({ x0: f.x0 - 0.35, x1: f.x1 + 0.35, z0: f.z0 + group.position.z - 0.35, z1: f.z1 + group.position.z + 0.35 });
+    }
     const reach = 0.28;
-    for (const b of [...plan.benches, ...(plan.plant ? [{ ...plan.plant, w: 0.4, d: 0.4 }] : [])]) {
+    for (const b of [...plan.benches, ...plan.plants.map((p) => ({ ...p, w: 0.4, d: 0.4 }))]) {
       const z = b.z + group.position.z;
       this.solids.push({ x0: b.x - b.w / 2 - reach, x1: b.x + b.w / 2 + reach, z0: z - b.d / 2 - reach, z1: z + b.d / 2 + reach });
     }
@@ -274,7 +293,7 @@ export class MuseumEngine {
   private placeProps(room: Room, plan: ReturnType<typeof planRoom>, group: THREE.Group, props: Map<Prop, THREE.Object3D | null>, reflective: THREE.MeshStandardMaterial[]) {
     const put = (name: Prop, place: (o: THREE.Object3D, size: THREE.Box3) => void) => {
       const model = props.get(name);
-      if (!model || !propsOf[room.environment].includes(name)) return;
+      if (!model || !propsOf(room).includes(name)) return;
       const o = model.clone();
       o.traverse((n) => {
         const mesh = n as THREE.Mesh;
@@ -290,12 +309,11 @@ export class MuseumEngine {
       group.add(holder);
     };
     for (const b of plan.benches) put("canape", (o) => { o.position.set(b.x, 0, b.z); o.rotation.y = b.x < 0 ? -Math.PI / 2 : Math.PI / 2; });
-    const { plant } = plan;
-    if (plant) put("plante", (o, size) => { o.scale.setScalar(1.45); o.position.set(plant.x, -size.min.y * 1.45, plant.z); });
-    for (const z of plan.beams) for (const k of [-1, 1]) put("suspension", (o, size) => o.position.set(k * room.width * 0.36, room.height - 0.32 - size.max.y, z));
+    for (const [i, plant] of plan.plants.entries()) put("plante", (o, size) => { const k = 1.45 + (i % 3) * 0.12; o.scale.setScalar(k); o.rotation.y = i * 2.1; o.position.set(plant.x, -size.min.y * k, plant.z); });
+    for (const b of plan.beams) for (const k of [-1, 1]) put("suspension", (o, size) => o.position.set(k * room.width * 0.36, room.height - b.h - size.max.y, b.at));
   }
 
-  private buildWork(stop: Stop, room: Room, index: number, reflective: THREE.MeshStandardMaterial[], light: THREE.Texture) {
+  private buildWork(stop: Stop & { statue?: undefined }, room: Room, index: number, reflective: THREE.MeshStandardMaterial[], light: THREE.Texture) {
     const { placement: p, work } = stop;
     const [w, h] = [work.widthCm / 100, work.heightCm / 100];
     const night = room.lighting === "soir";
@@ -388,6 +406,7 @@ export class MuseumEngine {
   /** Version haute définition, uniquement pour l'œuvre regardée. */
   private sharpen(index: number) {
     const a = this.arts[index];
+    if (!a) return; // sculpture : pas d'image à charger
     this.loader.load(imageUrl(a.image), (t) => {
       if (this.disposed || this.focused !== index) return t.dispose();
       this.fit(t, a.aspect);
@@ -402,7 +421,7 @@ export class MuseumEngine {
     if (this.focused < 0) return;
     const a = this.arts[this.focused];
     this.focused = -1;
-    if (a.small && a.material.map !== a.small) {
+    if (a?.small && a.material.map !== a.small) {
       a.material.map?.dispose();
       a.material.map = a.small;
     }
@@ -439,6 +458,7 @@ export class MuseumEngine {
 
   private walk(x: number, z: number, aim: { yaw: number; pitch: number } | null) {
     const direct = this.route(x, z);
+    this.orbit = null;
     const path = direct.flatMap((p, i) => detour(this.solids, i ? direct[i - 1] : { x: this.pos.x, z: this.pos.y }, p));
     if (this.reduced) {
       this.pos.set(x, z);
@@ -468,6 +488,7 @@ export class MuseumEngine {
     const stop = this.stops[index];
     if (!stop) return;
     if (this.focused !== index) { this.unfocus(); this.focused = index; this.sharpen(index); }
+    if (stop.statue) return this.goToStatue(stop);
     const s = this.spans[stop.room];
     const f = wallFrame(s, stop.placement.wall);
     const { widthCm, heightCm } = stop.work;
@@ -482,7 +503,76 @@ export class MuseumEngine {
     this.eyeAim = clamp(stop.placement.y, 1.1, 2.1);
     const [x, z] = [f.ox + f.dx * stop.placement.x, f.oz + f.dz * stop.placement.x];
     const yaw = Math.atan2(f.nx, f.nz);
-    this.walk(clamp(x + f.nx * dist, -s.w / 2 + BODY, s.w / 2 - BODY), clamp(z + f.nz * dist, s.zN + BODY, s.zS - BODY), { yaw, pitch: Math.atan2(stop.placement.y - this.eyeAim, dist) });
+    // Un meuble ou une sculpture occupe cette place : on se tient juste à côté, le regard toujours sur l'œuvre.
+    const want = { x: clamp(x + f.nx * dist, -s.w / 2 + BODY, s.w / 2 - BODY), z: clamp(z + f.nz * dist, s.zN + BODY, s.zS - BODY) };
+    const to = pushOut(this.solids, want);
+    const free = to.x >= -s.w / 2 + BODY && to.x <= s.w / 2 - BODY && to.z >= s.zN + BODY && to.z <= s.zS - BODY ? to : want;
+    this.walk(free.x, free.z, { yaw: free === want || to === want ? yaw : Math.atan2(free.x - x, free.z - z), pitch: Math.atan2(stop.placement.y - this.eyeAim, dist) });
+  }
+
+  /** Centre, hauteur du regard et recul pour voir une sculpture entière. */
+  private aboutStatue(stop: Stop & { placement?: undefined }) {
+    const { statue, work } = stop;
+    const s = this.spans[stop.room];
+    const [w, h, d] = [work.widthCm / 100, work.heightCm / 100, work.depthCm / 100];
+    const base = baseHeight(statue);
+    const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const usableH = Math.max(0.25, (this.host.clientHeight - this.inset.bottom) / Math.max(1, this.host.clientHeight));
+    const usableW = Math.max(0.25, (this.host.clientWidth - this.inset.right) / Math.max(1, this.host.clientWidth));
+    const across = Math.hypot(w, d);
+    // Le haut du socle reste visible : la sculpture n'est pas coupée de son appui.
+    const r = Math.max((h / 2 + Math.min(base, 0.18)) / (tan * usableH), across / 2 / (tan * this.camera.aspect * usableW)) * 1.2 + across / 2;
+    const mid = base + h / 2;
+    this.eyeAim = clamp(mid + 0.1, 1.1, 1.75);
+    return { x: statue.x, z: statue.z + (s.zS + s.zN) / 2, s, mid, r: Math.max(r, across / 2 + 0.75), pitch: (dist: number) => Math.atan2(mid - this.eyeAim, dist) };
+  }
+
+  private goToStatue(stop: Stop & { placement?: undefined }) {
+    const { x, z, s, r, pitch } = this.aboutStatue(stop);
+    const front = (stop.statue.turn * Math.PI) / 180;
+    const place = (a: number, k: number) => ({ x: clamp(x + Math.sin(a) * r * k, -s.w / 2 + BODY, s.w / 2 - BODY), z: clamp(z + Math.cos(a) * r * k, s.zN + BODY, s.zS - BODY) });
+    // De face si possible, sinon par le côté qui laisse le plus de recul.
+    let best = place(front, 1);
+    let score = -Infinity;
+    for (const [off, k] of [[0, 1], [0.35, 1], [-0.35, 1], [0.8, 1], [-0.8, 1], [0, 0.8], [1.4, 1], [-1.4, 1]]) {
+      const p = place(front + off, k);
+      const free = pushOut(this.solids.filter((b) => !(x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)), p) === p;
+      const v = Math.min(1, Math.hypot(p.x - x, p.z - z) / r) - Math.abs(off) * 0.22 - (free ? 0 : 0.6);
+      if (v > score) { score = v; best = p; }
+    }
+    this.walk(best.x, best.z, { yaw: Math.atan2(best.x - x, best.z - z), pitch: pitch(Math.hypot(best.x - x, best.z - z)) });
+  }
+
+  /** Fait le tour d'une sculpture, le regard fixé sur elle. */
+  circle(index: number) {
+    const stop = this.stops[index];
+    if (!stop?.statue) return;
+    const { x, z, r, pitch } = this.aboutStatue(stop);
+    this.path = [];
+    this.aim = null;
+    this.orbit = { x, z, r, angle: Math.atan2(this.pos.x - x, this.pos.y - z), left: Math.PI * 2, pitch: pitch(r) };
+    this.dirty = true;
+  }
+
+  private stepOrbit(dt: number) {
+    const o = this.orbit!;
+    const s = this.spans[this.roomAt(o.z)];
+    // Départ et arrivée en douceur.
+    const speed = 0.55 * Math.min(1, 0.15 + (Math.PI * 2 - o.left) * 2, 0.08 + o.left * 1.6);
+    const da = Math.min(o.left, speed * dt);
+    o.angle += da;
+    o.left -= da;
+    const x = clamp(o.x + Math.sin(o.angle) * o.r, -s.w / 2 + BODY, s.w / 2 - BODY);
+    const z = clamp(o.z + Math.cos(o.angle) * o.r, s.zN + BODY, s.zS - BODY);
+    const to = pushOut(this.solids.filter((b) => !(o.x > b.x0 && o.x < b.x1 && o.z > b.z0 && o.z < b.z1)), { x, z });
+    const k = 1 - Math.exp(-dt * 5);
+    this.pos.x += (to.x - this.pos.x) * k;
+    this.pos.y += (to.z - this.pos.y) * k;
+    const yaw = Math.atan2(this.pos.x - o.x, this.pos.y - o.z);
+    this.yaw += Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) * Math.min(1, k * 2.5);
+    this.pitch += (o.pitch - this.pitch) * k;
+    this.dirty = true;
+    if (o.left <= 0) this.orbit = null;
   }
 
   /** Redemande une image, par exemple quand le plan vient de s'ouvrir. */
@@ -518,11 +608,13 @@ export class MuseumEngine {
   /** Quitte l'œuvre regardée, sans bouger. */
   release() {
     this.unfocus();
+    this.orbit = null;
     this.eyeAim = EYE;
     this.setInset(0, 0);
   }
 
   private manual() {
+    this.orbit = null;
     this.path = [];
     this.aim = null;
     this.events.onManual();
@@ -549,7 +641,7 @@ export class MuseumEngine {
       this.marker.visible = false;
       el.style.cursor = "grabbing";
       this.hovered = null;
-      if (this.aim || this.path.length) this.manual();
+      if (this.aim || this.path.length || this.orbit) this.manual();
       const k = 1.7 / this.host.clientHeight;
       this.yaw += dx * k;
       this.pitch = clamp(this.pitch + dy * k, -1, 1);
@@ -671,6 +763,7 @@ export class MuseumEngine {
       }
       this.dirty = true;
     }
+    if (this.orbit) this.stepOrbit(dt);
     const aim = heading ?? this.aim;
     if (aim) {
       const dy = Math.atan2(Math.sin(aim.yaw - this.yaw), Math.cos(aim.yaw - this.yaw));

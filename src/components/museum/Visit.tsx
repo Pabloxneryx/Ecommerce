@@ -6,6 +6,7 @@ import { tour } from "@/lib/museum/layout";
 import { dimensions, type Exhibition } from "@/lib/museum/types";
 import type { MuseumEngine } from "./engine";
 import { Plan } from "./Plan";
+import { SculptureZoom } from "./SculptureZoom";
 import { Zoom } from "./Zoom";
 
 const PAUSE = 13_000; // temps passé devant chaque œuvre en visite guidée
@@ -192,7 +193,14 @@ export function Visit({ expo, exitHref, start = 0 }: { expo: Exhibition; exitHre
             <p className="mt-3 text-sm leading-relaxed text-mute-m">{[work.year, work.technique, dimensions(work)].filter(Boolean).map((l) => <span key={l} className="block">{l}</span>)}</p>
             {work.description && <p className="mt-4 whitespace-pre-line leading-relaxed">{work.description}</p>}
             {work.credit && <p className="mt-4 text-xs text-mute-m">{work.credit}</p>}
-            <button className="m-btn-line mt-5" onClick={() => setZoom(true)}>Regarder à la loupe</button>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {work.kind === "sculpture" ? (
+                <>
+                  <button className="m-btn-line" onClick={() => { setAuto(false); engine.current?.circle(stop!); }}>Tourner autour</button>
+                  {work.model && <button className="m-btn-line" onClick={() => { setAuto(false); setZoom(true); }}>Examiner de près</button>}
+                </>
+              ) : <button className="m-btn-line" onClick={() => setZoom(true)}>Regarder à la loupe</button>}
+            </div>
           </div>
           <div className="flex shrink-0 items-stretch border-t border-line-m text-sm">
             <button className="px-5 py-3.5 hover:bg-plaster" onClick={() => { setAuto(false); go(-1); }} aria-label="Œuvre précédente">←</button>
@@ -210,7 +218,7 @@ export function Visit({ expo, exitHref, start = 0 }: { expo: Exhibition; exitHre
           <button className="m-chip" onClick={() => go(1)} aria-label="Œuvre suivante">→</button>
         </div>
       )}
-      {zoom && work && <Zoom work={work} onClose={() => setZoom(false)} />}
+      {zoom && work && (work.kind === "sculpture" ? <SculptureZoom work={work} onClose={() => setZoom(false)} /> : <Zoom work={work} onClose={() => setZoom(false)} />)}
     </div>
   );
 }

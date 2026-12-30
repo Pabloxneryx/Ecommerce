@@ -17,6 +17,7 @@ export function Plan({ expo, current, onRoom, marker }: { expo: Exhibition; curr
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRoom(i); } }}>
           <rect x={-s.w / 2} y={s.zN} width={s.w} height={s.zS - s.zN} fill={i === current ? "#fff" : "#e3e6e4"} className="stroke-ink-m [stroke-width:.18] group-focus-visible:stroke-signal group-focus-visible:[stroke-width:.45]" />
           {i > 0 && <rect x={-DOOR_WIDTH / 2} y={s.zS - 0.15} width={DOOR_WIDTH} height=".8" fill="#fff" />}
+          {expo.rooms[i].sculptures.map((x) => <circle key={x.workId} cx={x.x} cy={(s.zS + s.zN) / 2 + x.z} r=".38" fill="#15181b" opacity=".35" />)}
           <text x="0" y={(s.zS + s.zN) / 2 + 0.6} textAnchor="middle" fontSize="1.9" fontWeight="600" fill="#15181b" opacity={i === current ? 0.9 : 0.5}>{i + 1}</text>
         </g>
       ))}

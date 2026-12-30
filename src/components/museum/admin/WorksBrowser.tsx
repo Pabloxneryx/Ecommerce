@@ -41,6 +41,7 @@ export function WorksBrowser({ works, artists }: { works: Work[]; artists: Artis
         <h1 className="text-4xl">Œuvres</h1>
         <div className="flex flex-wrap gap-2">
           <button className="m-btn-line" disabled={progress !== null} onClick={() => input.current?.click()}>{progress ?? "Ajouter plusieurs images"}</button>
+          <Link href="/admin/musee/oeuvres/sculpture" className="m-btn-line">Ajouter une sculpture</Link>
           <Link href="/admin/musee/oeuvres/nouvelle" className="m-btn">Ajouter une œuvre</Link>
           <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => upload(e.target.files)} />
         </div>
@@ -63,7 +64,7 @@ export function WorksBrowser({ works, artists }: { works: Work[]; artists: Artis
                 <span className="flex h-44 items-end"><img src={imageUrl(w.image, "small")} alt="" loading="lazy" className="max-h-44 max-w-full" /></span>
                 <span className="mt-2.5 block font-semibold leading-snug group-hover:text-signal">{w.title}</span>
                 <span className="block text-mute-m">{w.artistName ?? "Artiste non précisé"}</span>
-                <span className="block text-mute-m">{dimensions(w)}</span>
+                <span className="block text-mute-m">{w.kind === "sculpture" ? "Sculpture, " : ""}{dimensions(w)}</span>
               </Link>
             </li>
           ))}

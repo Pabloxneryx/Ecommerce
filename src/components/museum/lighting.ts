@@ -133,7 +133,8 @@ export function solveLighting(sc: LightScene): Lighting {
   const list = surfaces(sc);
 
   // 1. Grille grossière pour les rebonds.
-  const cell = 0.5;
+  // Une salle monumentale garde un temps de calcul raisonnable.
+  const cell = Math.max(0.5, Math.sqrt((2 * (sc.W * sc.D + sc.W * sc.H + sc.D * sc.H)) / 9000));
   let count = 0;
   const coarse = list.map((s) => {
     const [w, h] = [Math.ceil(s.lu / cell), Math.ceil(s.lv / cell)];

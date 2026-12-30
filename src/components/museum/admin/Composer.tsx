@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { composeExhibition } from "@/app/admin/musee/actions";
-import { imageUrl, type Work } from "@/lib/museum/types";
+import { imageUrl, roomSizes, type SizeId, type Work } from "@/lib/museum/types";
 
 /** Choix des œuvres puis création automatique des salles. L'ordre des clics est l'ordre de visite. */
-export function Composer({ expoId, works, initial, hasHanging }: { expoId: string; works: Work[]; initial: string[]; hasHanging: boolean }) {
+export function Composer({ expoId, works, initial, hasHanging, format }: { /** Format choisi à la création. */ format: SizeId | ""; expoId: string; works: Work[]; initial: string[]; hasHanging: boolean }) {
   const [picked, setPicked] = useState(initial);
   const [q, setQ] = useState("");
+  const [size, setSize] = useState<string>(format);
   const [pending, start] = useTransition();
   const [done, setDone] = useState(false);
   const needle = q.trim().toLowerCase();
@@ -15,7 +16,7 @@ export function Composer({ expoId, works, initial, hasHanging }: { expoId: strin
   const toggle = (id: string) => { setDone(false); setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); };
   const run = () => {
     if (hasHanging && !window.confirm("Les salles actuelles, leurs textes et leur accrochage seront remplacés. Continuer ?")) return;
-    start(async () => { await composeExhibition(expoId, picked); setDone(true); });
+    start(async () => { await composeExhibition(expoId, picked, size); setDone(true); });
   };
   return (
     <div>
@@ -40,6 +41,12 @@ export function Composer({ expoId, works, initial, hasHanging }: { expoId: strin
         })}
       </ul>
       <div className="mt-5 flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-2.5 text-sm font-semibold">Taille des salles
+          <select value={size} onChange={(e) => setSize(e.target.value)} className="m-input w-auto font-normal">
+            <option value="">Automatique</option>
+            {(Object.keys(roomSizes) as SizeId[]).map((s) => <option key={s} value={s}>{roomSizes[s].name}</option>)}
+          </select>
+        </label>
         <button type="button" className="m-btn" disabled={pending || !picked.length} onClick={run}>{pending ? "Accrochage…" : `Créer les salles avec ${picked.length} œuvre${picked.length > 1 ? "s" : ""}`}</button>
         <p role="status" className="text-sm text-mute-m">{done && !pending ? "Les salles sont prêtes." : ""}</p>
       </div>

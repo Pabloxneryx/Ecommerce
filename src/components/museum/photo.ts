@@ -158,7 +158,7 @@ export class PhotoRenderer {
         ...(role === "art" ? [1, 1, 1] : [c.r, c.g, c.b]), role ? 2 : basic ? 1 : 0,
         m.roughness ?? 1, m.metalness ?? 0, m.normalMap ? m.normalScale.x : 0, m.transparent || m.alphaTest > 0 ? 1 : 0,
         m.map || relief < 0 ? surface : -1, relief, art, light,
-        (size?.width ?? 0) / 256, (size?.height ?? 0) / 256, role === "label" ? 1 : 0, 0,
+        (size?.width ?? 0) / 256, (size?.height ?? 0) / 256, role === "label" ? 1 : 0, m.vertexColors ? 1 : 0,
       );
       return id;
     };
@@ -173,7 +173,7 @@ export class PhotoRenderer {
       const id = register(mesh);
       const g = mesh.geometry;
       const m = mesh.material as THREE.MeshStandardMaterial;
-      const { position: P, normal: N, uv: U, uv1: L } = g.attributes as Record<string, THREE.BufferAttribute | undefined> & { position: THREE.BufferAttribute };
+      const { position: P, normal: N, uv: U, uv1: L, color: C } = g.attributes as Record<string, THREE.BufferAttribute | undefined> & { position: THREE.BufferAttribute };
       normal.getNormalMatrix(mesh.matrixWorld);
       const map = mesh.userData.photo ? null : m.map ?? m.normalMap ?? null;
       if (map?.matrixAutoUpdate) map.updateMatrix();
@@ -197,6 +197,8 @@ export class PhotoRenderer {
         for (let k = 0; k < 3; k++, at++) {
           tri[k].toArray(position, at * 3);
           if (N) n.fromBufferAttribute(N, v[k]).applyMatrix3(normal).normalize(); else n.crossVectors(e1, e2).normalize();
+          // Sans relief, la tangente ne sert pas : sa place porte la teinte du sommet.
+          if (m.vertexColors && C) t.fromBufferAttribute(C, v[k]);
           attrs.set([n.x, n.y, n.z, id, t.x, t.y, t.z, metres, uv[k].x, uv[k].y, L ? L.getX(v[k]) : 0, L ? L.getY(v[k]) : 0], at * 12);
         }
         if ((i & 1023) === 0 && performance.now() - since > 12) { await pause(); if (!alive()) return; since = performance.now(); }
