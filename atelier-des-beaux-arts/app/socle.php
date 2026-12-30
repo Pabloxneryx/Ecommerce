@@ -9,6 +9,7 @@ ini_set('log_errors', '1');
 const DONNEES = __DIR__ . '/donnees';
 
 require __DIR__ . '/association.php';
+require __DIR__ . '/helloasso.php';
 
 function config(string $cle): mixed
 {
@@ -45,7 +46,7 @@ function bdd(): PDO
 /** Crée les tables au premier accès ; le témoin évite de refaire l'opération à chaque page. */
 function creer_tables(PDO $pdo): void
 {
-    $temoin = DONNEES . '/tables-v1';
+    $temoin = DONNEES . '/tables-v2';
     if (is_file($temoin)) return;
     $fin = ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
     $pdo->exec("CREATE TABLE IF NOT EXISTS ada_adhesions (
@@ -70,6 +71,14 @@ function creer_tables(PDO $pdo): void
         sujet VARCHAR(60) NOT NULL, message TEXT NOT NULL, traite TINYINT(1) NOT NULL DEFAULT 0)" . $fin);
     $pdo->exec("CREATE TABLE IF NOT EXISTS ada_limites (
         cle CHAR(64) NOT NULL, instant INT UNSIGNED NOT NULL, KEY recherche (cle, instant))" . $fin);
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ada_paiements (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, adhesion_id INT UNSIGNED NOT NULL, intention BIGINT UNSIGNED NOT NULL,
+        reference CHAR(32) NOT NULL UNIQUE, montant INT UNSIGNED NOT NULL, etat VARCHAR(20) NOT NULL DEFAULT 'en_cours',
+        commande BIGINT UNSIGNED NULL, cree_le DATETIME NOT NULL, verifie_le DATETIME NULL, KEY adhesion (adhesion_id), KEY suivi (etat, verifie_le))" . $fin);
+    // Clé secrète de la page de paiement de chaque adhésion
+    if (!$pdo->query("SHOW COLUMNS FROM ada_adhesions LIKE 'cle'")->fetch()) {
+        $pdo->exec('ALTER TABLE ada_adhesions ADD cle CHAR(32) NULL UNIQUE');
+    }
     @touch($temoin);
 }
 

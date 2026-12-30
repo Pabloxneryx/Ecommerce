@@ -18,13 +18,23 @@ if (config('forcer_https') && !est_https() && !$local) {
 header('Content-Type: text/html; charset=UTF-8');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self' https://*.helloasso.com https://*.helloasso-sandbox.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
 
 $chemin = '/' . trim(rawurldecode((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH)), '/');
 $envoi = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 
 if ($chemin === '/admin' || str_starts_with($chemin, '/admin/')) {
     require dirname(__DIR__) . '/app/admin.php';
+    exit;
+}
+
+if ($chemin === '/helloasso/notification') {
+    if (!$envoi) erreur_404();
+    recevoir_notification();
+}
+
+if (preg_match('~^/paiement/([a-f0-9]{32})(/retour|/erreur)?$~', $chemin, $m)) {
+    require dirname(__DIR__) . '/app/paiement.php';
     exit;
 }
 

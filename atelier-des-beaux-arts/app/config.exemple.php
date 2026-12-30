@@ -22,8 +22,12 @@ return [
     // Expéditeur des e-mails : une adresse qui existe sur votre nom de domaine
     'email_expediteur'  => 'contact@atelierdesbeauxarts.fr',
 
-    // Facultatif : lien du formulaire d'adhésion HelloAsso, pour le paiement par carte
-    'helloasso_adhesion' => '',
+    // Paiement par carte avec HelloAsso (facultatif ; laissez les clés vides pour ne pas le proposer)
+    // Clés : HelloAsso > Mon compte > Intégrations et API
+    'helloasso_organisation'  => 'atelier-des-beaux-arts-2', // fin de l'adresse helloasso.com/associations/…
+    'helloasso_client_id'     => '',
+    'helloasso_client_secret' => '',
+    'helloasso_test'          => false, // true = environnement d'essai helloasso-sandbox.com (autres clés)
 
     // true = le site n'apparaît pas dans Google (utile pendant la préparation)
     'masquer_moteurs' => false,

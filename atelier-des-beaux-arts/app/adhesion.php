@@ -9,7 +9,7 @@ if ($envoi) {
     $mineur = isset($_POST['moins_16']);
     $annuaire = $artiste && !$mineur && isset($_POST['annuaire']);
     $moyens = REGLEMENTS;
-    if (!config('helloasso_adhesion')) unset($moyens['helloasso']);
+    if (!helloasso_actif()) unset($moyens['helloasso']);
     $disciplines = array_values(array_intersect(DISCIPLINES, array_filter((array) ($_POST['disciplines'] ?? []), 'is_string')));
     $email = ligne('email', 190);
     $montant = FORMULES[$formule]['montant'] ?? 0;
@@ -40,6 +40,7 @@ if ($envoi) {
 
     if (!$erreurs) {
         $image = '';
+        $cle = bin2hex(random_bytes(16));
         try {
             if (trop_de_tentatives('adhesion', 6, 3600)) {
                 $erreurs['general'] = 'Plusieurs demandes viennent déjà de partir de votre connexion. Réessayez dans une heure ou écrivez-nous.';
@@ -47,12 +48,12 @@ if ($envoi) {
                 if ($artiste) $image = recevoir_image($_FILES['image'] ?? [], $erreurs['image']);
                 $erreurs = array_filter($erreurs);
                 if (!$erreurs) {
-                    requete('INSERT INTO ada_adhesions (creee_le, saison, formule, montant, profil, structure, prenom, nom, email, telephone, code_postal, ville, moins_16, representant, reglement, message, nom_artiste, disciplines, bio, site, instagram, image, image_legende, annuaire)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [
+                    requete('INSERT INTO ada_adhesions (creee_le, saison, formule, montant, profil, structure, prenom, nom, email, telephone, code_postal, ville, moins_16, representant, reglement, message, nom_artiste, disciplines, bio, site, instagram, image, image_legende, annuaire, cle)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [
                         date('Y-m-d H:i:s'), SAISON, $formule, $montant, $profil, ligne('structure', 160), ligne('prenom', 80), ligne('nom', 80), $email,
                         ligne('telephone', 40), ligne('code_postal', 12), ligne('ville', 100), (int) $mineur, $mineur ? ligne('representant', 160) : '', ligne('reglement'), champ('message', 2000),
                         $artiste ? (ligne('nom_artiste', 120) ?: ligne('prenom', 60) . ' ' . ligne('nom', 59)) : '', implode(', ', $artiste ? $disciplines : []),
-                        $artiste ? champ('bio', 1500) : '', $site, $insta, $image, $artiste ? ligne('image_legende', 200) : '', (int) $annuaire,
+                        $artiste ? champ('bio', 1500) : '', $site, $insta, $image, $artiste ? ligne('image_legende', 200) : '', (int) $annuaire, $cle,
                     ]);
                     noter_tentative('adhesion');
                 }
@@ -67,13 +68,21 @@ if ($envoi) {
     if (!$erreurs) {
         $nom = ligne('prenom', 80) . ' ' . ligne('nom', 80);
         $suite = [
-            'helloasso' => "Pour régler par carte : " . config('helloasso_adhesion'),
+            'helloasso' => "Si vous n'avez pas terminé le paiement, reprenez-le ici : " . config('url') . "/paiement/$cle",
             'virement' => "Nous vous envoyons nos coordonnées bancaires par e-mail.",
             'cheque' => 'Chèque à l\'ordre de « ' . ASSO_NOM . ' », à envoyer au ' . ASSO_ADRESSE . ', ' . ASSO_VILLE . '.',
             'especes' => "Nous vous proposons un rendez-vous au " . ASSO_ADRESSE . ' pour le règlement.',
         ][ligne('reglement')];
         envoyer_mail($email, "Votre demande d'adhésion " . SAISON, "Bonjour,\n\nNous avons bien reçu votre demande d'adhésion à l'" . ASSO_NOM . ".\n\nCotisation " . SAISON . " : " . FORMULES[$formule]['nom'] . ", $montant €\nRèglement : " . $moyens[ligne('reglement')] . "\n$suite\n\nVotre adhésion prend effet dès réception de la cotisation.\n\nÀ bientôt,\n" . ASSO_NOM . "\n" . ASSO_ADRESSE . ', ' . ASSO_VILLE);
         envoyer_mail((string) config('email_association'), "Nouvelle adhésion : $nom", "$nom ($email)\n" . FORMULES[$formule]['nom'] . ", $montant €, " . $moyens[ligne('reglement')] . "\nProfil : $profil\n\nÀ traiter sur " . config('url') . '/admin', $email);
+        if (ligne('reglement') === 'helloasso') {
+            try {
+                rediriger(creer_paiement(requete('SELECT * FROM ada_adhesions WHERE cle = ?', [$cle])->fetch()));
+            } catch (ErreurHelloAsso $x) {
+                error_log($x->getMessage());
+                rediriger("/paiement/$cle/erreur");
+            }
+        }
         rediriger('/adherer/merci?reglement=' . ligne('reglement'));
     }
 }

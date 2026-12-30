@@ -20,9 +20,27 @@ Site en PHP et MySQL, sans dépendance ni compilation, prévu pour un hébergeme
 
 Quand tout fonctionne, supprimez `ancien-site` : un ancien site non mis à jour est une cible pour les pirates.
 
+## Paiement par carte avec HelloAsso
+
+L'adhérent choisit « Carte bancaire », règle sur HelloAsso, et son adhésion s'active toute seule. Sans clés, le site ne propose que virement, chèque et espèces.
+
+1. **Mettez à jour le compte HelloAsso** : représentant légal, justificatifs et RIB. HelloAsso doit avoir vérifié l'association pour qu'elle encaisse.
+2. **Récupérez les clés** : HelloAsso > Mon compte > Intégrations et API. Copiez-les dans `app/config.php` (`helloasso_client_id` et `helloasso_client_secret`). Ne les envoyez à personne.
+3. **Vérifiez `helloasso_organisation`** : c'est la fin de l'adresse de votre page, `helloasso.com/associations/…`.
+4. **Indiquez l'adresse de notification**, sur la même page HelloAsso : `https://www.atelierdesbeauxarts.fr/helloasso/notification`
+5. **Ouvrez `/admin`** et cliquez sur « Vérifier la connexion et les paiements ».
+
+Pour essayer sans argent réel : créez une association sur `helloasso-sandbox.com`, utilisez ses clés et son nom, et mettez `helloasso_test` à `true`. Remettez `false` ensuite.
+
+À savoir :
+
+- Le site vérifie chaque paiement auprès de HelloAsso avant d'activer l'adhésion. Si une notification se perd, l'ouverture de `/admin` rattrape le paiement.
+- Les remboursements se font sur HelloAsso. Le site vous prévient par e-mail mais ne retire pas l'adhésion : c'est votre décision.
+- La page d'un artiste reste à publier à la main, après relecture.
+
 ## Au quotidien, dans `/admin`
 
-- **Adhésions** : à réception de la cotisation, cliquez sur « Cotisation reçue, activer ». Pour un artiste qui a donné son accord, « Publier la page » met sa fiche en ligne. La liste s'exporte pour un tableur.
+- **Adhésions** : les cotisations payées par HelloAsso s'activent seules. Pour un virement, un chèque ou des espèces, cliquez à réception sur « Cotisation reçue, activer ». Pour un artiste qui a donné son accord, « Publier la page » met sa fiche en ligne. La liste s'exporte pour un tableur.
 - **Programme** : ajoutez expositions, ateliers et appels à candidatures. Les dates passées rejoignent d'elles-mêmes « Déjà passé ».
 - **Messages** : tout ce qui arrive par la page Contact.
 

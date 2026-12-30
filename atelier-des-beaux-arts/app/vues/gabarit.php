@@ -16,8 +16,8 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="/assets/icone.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/polices/cormorant-500.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/style.css?v=4">
-<script src="/assets/site.js?v=4" defer></script>
+<link rel="stylesheet" href="/assets/style.css?v=5">
+<script src="/assets/site.js?v=5" defer></script>
 </head>
 <body>
 <a class="evitement" href="#contenu">Aller au contenu</a>

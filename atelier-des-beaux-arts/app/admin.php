@@ -58,8 +58,18 @@ if ($envoi) {
         case 'supprimer_adhesion':
             $a = requete('SELECT image FROM ada_adhesions WHERE id = ?', [$id])->fetch();
             if ($a) {
+                requete('DELETE FROM ada_paiements WHERE adhesion_id = ?', [$id]);
                 requete('DELETE FROM ada_adhesions WHERE id = ?', [$id]);
                 supprimer_image($a['image']);
+            }
+            break;
+        case 'verifier_helloasso':
+            try {
+                helloasso_jeton(true);
+                $n = verifier_paiements_ouverts(15, true);
+                $_SESSION['avis'] = 'La connexion à HelloAsso fonctionne. ' . ($n ? "Paiements en attente vérifiés : $n." : 'Aucun paiement en attente.');
+            } catch (ErreurHelloAsso $x) {
+                $_SESSION['avis'] = $x->getMessage();
             }
             break;
         case 'evenement':
@@ -91,6 +101,15 @@ if ($envoi) {
     rediriger($retour);
 }
 
+// Rattrape les paiements dont la notification se serait perdue
+if ($chemin === '/admin' && helloasso_actif()) {
+    try {
+        verifier_paiements_ouverts(3);
+    } catch (ErreurHelloAsso $x) {
+        $_SESSION['avis'] ??= $x->getMessage();
+    }
+}
+
 $avis = $_SESSION['avis'] ?? '';
 unset($_SESSION['avis']);
 $commun = ['titre' => 'Administration', 'indexer' => false, 'avis' => $avis, 'admin' => true];
@@ -104,6 +123,7 @@ switch ($chemin) {
         page('admin/adhesions', $commun + [
             'onglet' => 'adhesions',
             'adhesions' => requete('SELECT * FROM ada_adhesions ORDER BY FIELD(statut, "a_traiter", "active", "refusee"), id DESC')->fetchAll(),
+            'paiements' => requete('SELECT * FROM ada_paiements ORDER BY id')->fetchAll(),
             'total' => requete("SELECT COUNT(*) n, COALESCE(SUM(montant), 0) s FROM ada_adhesions WHERE statut = 'active' AND saison = ?", [SAISON])->fetch(),
         ]);
     case '/admin/programme':

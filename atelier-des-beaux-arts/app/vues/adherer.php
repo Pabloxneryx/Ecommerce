@@ -6,7 +6,7 @@ $coche = fn(string $n) => isset($_POST[$n]) ? ' checked' : '';
 $t = fn(string $cle, string $libelle, array $o = []) => vue('_texte', ['cle' => $cle, 'libelle' => $libelle, 'erreurs' => $erreurs] + $o);
 $err = fn(string $cle) => vue('_erreur', ['erreurs' => $erreurs, 'cle' => $cle]);
 $moyens = REGLEMENTS;
-if (!config('helloasso_adhesion')) unset($moyens['helloasso']);
+if (!helloasso_actif()) unset($moyens['helloasso']);
 $dis = array_filter((array) ($_POST['disciplines'] ?? []), 'is_string');
 ?>
 <section class="tete-page">
@@ -93,7 +93,7 @@ $dis = array_filter((array) ($_POST['disciplines'] ?? []), 'is_string');
 
   <fieldset id="reglement">
     <legend>Votre règlement</legend>
-    <div class="choix"><?php foreach ($moyens as $k => $l): ?><label><input type="radio" name="reglement" value="<?= $k ?>" required<?= ligne('reglement') === $k ? ' checked' : '' ?>><span><strong><?= e($l) ?></strong></span></label><?php endforeach ?></div>
+    <div class="choix"><?php foreach ($moyens as $k => $l): ?><label><input type="radio" name="reglement" value="<?= $k ?>" required<?= ligne('reglement') === $k ? ' checked' : '' ?>><span><strong><?= e($l) ?></strong><?= $k === 'helloasso' ? "Paiement sécurisé, juste après l'envoi du formulaire. HelloAsso propose une contribution facultative, que vous pouvez mettre à 0 €." : '' ?></span></label><?php endforeach ?></div>
     <?= $err('reglement') ?>
     <?= $t('message', 'Un mot pour nous', ['type' => 'zone', 'max' => 2000]) ?>
   </fieldset>
@@ -102,6 +102,6 @@ $dis = array_filter((array) ($_POST['disciplines'] ?? []), 'is_string');
   <?= $err('statuts') ?>
   <div class="piege" aria-hidden="true"><label>Fax <input type="text" name="fax" tabindex="-1" autocomplete="off"></label></div>
   <button class="bouton grand">Envoyer ma demande d'adhésion</button>
-  <p class="aide">Rien n'est débité maintenant. Vos données servent à gérer votre adhésion. <a href="/confidentialite">En savoir plus</a></p>
+  <p class="aide"><?= helloasso_actif() ? '' : "Rien n'est débité maintenant. " ?>Vos données servent à gérer votre adhésion. <a href="/confidentialite">En savoir plus</a></p>
 </form>
 </div>

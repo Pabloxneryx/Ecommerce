@@ -1,9 +1,6 @@
 <section class="simple">
   <h1>Merci, votre demande est bien arrivée</h1>
-  <?php if ($reglement === 'helloasso' && config('helloasso_adhesion')): ?>
-  <p class="chapo">Dernière étape : réglez votre cotisation par carte sur HelloAsso.</p>
-  <p><a class="bouton" href="<?= e(config('helloasso_adhesion')) ?>">Régler ma cotisation</a></p>
-  <?php elseif ($reglement === 'cheque'): ?>
+  <?php if ($reglement === 'cheque'): ?>
   <p class="chapo">Envoyez votre chèque à l'ordre de « <?= e(ASSO_NOM) ?> » au <?= e(ASSO_ADRESSE) ?>, <?= e(ASSO_VILLE) ?>.</p>
   <?php elseif ($reglement === 'virement'): ?>
   <p class="chapo">Nous vous envoyons nos coordonnées bancaires par e-mail.</p>

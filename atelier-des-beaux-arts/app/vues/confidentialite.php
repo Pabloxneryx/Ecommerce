@@ -8,7 +8,7 @@
   <h2>Messages</h2>
   <p>Votre message sert à vous répondre. Nous le supprimons au plus tard un an après le dernier échange.</p>
   <h2>Qui y a accès</h2>
-  <p>Seules les personnes chargées de gérer l'association, et notre hébergeur OVH pour le stockage. Si vous payez par HelloAsso, ce service traite votre paiement selon ses propres règles.</p>
+  <p>Seules les personnes chargées de gérer l'association, et notre hébergeur OVH pour le stockage. Si vous payez par carte, nous transmettons votre nom, votre e-mail et le montant à HelloAsso, qui traite le paiement selon ses propres règles. Nous ne voyons jamais votre numéro de carte.</p>
   <h2>Cookies</h2>
   <p>Aucun cookie n'est déposé pendant votre visite. Pour bloquer les envois abusifs, les formulaires gardent pendant 24 heures environ une empreinte chiffrée de votre adresse IP.</p>
   <h2>Vos droits</h2>
