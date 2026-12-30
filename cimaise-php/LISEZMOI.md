@@ -12,7 +12,7 @@ Sites d'artistes pour les adhérents de l'Atelier des Beaux-Arts, avec leur admi
 6. **Tâche planifiée.** Onglet Plus, Cron : commande `artistes/cron/cron.php`, même version de PHP que le site, toutes les heures. Sans elle, ni relances, ni sauvegardes, ni envois groupés.
 7. **E-mails.** Créez une boîte, par exemple `artistes@atelierdesbeauxarts.fr`, et saisissez-la dans Administration, Réglages, E-mails. Envoyez-vous un essai depuis la page E-mails. Vérifiez que SPF et DKIM sont actifs pour le domaine chez OVH.
 8. **Vérification.** La page « État du système » contrôle tout ce qui précède. Tout doit être au vert avant l'ouverture.
-9. **Ouverture.** Complétez les textes légaux et faites-les relire, réservez vos sous-domaines existants (Réglages, Adhésion), nommez une seconde personne à l'administration, puis décochez « Cacher tout le site aux moteurs de recherche ».
+9. **Ouverture.** Complétez les informations légales (Réglages, Textes légaux), adaptez les textes dans Pages du site et faites-les relire, réservez vos sous-domaines existants (Réglages, Adhésion), nommez une seconde personne à l'administration, puis décochez « Cacher tout le site aux moteurs de recherche ».
 
 **Fixez l'adresse définitive avant le premier certificat** : elle est imprimée dans les QR codes.
 
@@ -28,9 +28,13 @@ Chaque site s'ouvre tout de suite à `artistes.atelierdesbeauxarts.fr/leamartin`
 
 | Rôle | Accès |
 | --- | --- |
-| Modération | Sites, contenus, signalements, agenda, expositions, certificats |
+| Modération | Pages du site (sauf textes légaux), sites, contenus, signalements, agenda, expositions, certificats |
 | Adhésions | Adhérents, cotisations, invitations, relances, consultation des sites |
 | Administration | Tout, plus comptes, équipe, adresses, e-mails, réglages, sauvegardes, journal, système |
+
+### Modifier les pages
+
+Dans Administration, Pages du site : l'accueil, les textes au-dessus des listes et des formulaires, les textes légaux, et les pages que vous créez. Une page est faite de blocs (texte, image, galerie, questions, bandeau…) à modifier, déplacer ou retirer. L'aperçu n'enregistre rien. Les vingt versions précédentes sont gardées, et une page d'origine peut toujours revenir à son premier texte. Une page créée reste un brouillon tant que « En ligne » n'est pas coché ; elle peut avoir un lien dans les menus.
 
 ## Sécurité
 
@@ -58,7 +62,7 @@ Avec SSH : `php outils/secours.php adresse@exemple.fr`. Sans SSH : écrivez l'ad
 
 ## Mettre à jour
 
-Faites une sauvegarde, copiez les nouveaux fichiers par-dessus les anciens sauf `config/` et `data/`, puis ouvrez « État du système » : s'il le demande, appliquez la mise à jour de la base.
+Faites une sauvegarde, copiez les nouveaux fichiers par-dessus les anciens sauf `config/` et `data/`, puis ouvrez « État du système » : s'il le demande, appliquez la mise à jour de la base. Le site reste ouvert entre-temps.
 
 ## Essayer
 

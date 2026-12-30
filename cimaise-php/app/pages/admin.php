@@ -5,7 +5,7 @@ declare(strict_types=1);
 const ADMIN_NAV = [
     '' => ['tableau' => ['/admin', 'Tableau de bord']],
     'Membres' => ['adherents' => ['/admin/adherents', 'Adhérents'], 'sites' => ['/admin/sites', "Sites d'artistes"]],
-    'Contenus' => ['contenus' => ['/admin/contenus', 'Contenus publiés'], 'signalements' => ['/admin/signalements', 'Signalements'], 'agenda' => ['/admin/agenda', 'Agenda'], 'expositions' => ['/admin/expositions', 'Expositions'], 'certificats' => ['/admin/certificats', 'Certificats']],
+    'Contenus' => ['pages' => ['/admin/pages', 'Pages du site'], 'contenus' => ['/admin/contenus', 'Contenus publiés'], 'signalements' => ['/admin/signalements', 'Signalements'], 'agenda' => ['/admin/agenda', 'Agenda'], 'expositions' => ['/admin/expositions', 'Expositions'], 'certificats' => ['/admin/certificats', 'Certificats']],
     'Technique' => ['equipe' => ['/admin/equipe', 'Équipe'], 'adresses' => ['/admin/adresses', 'Adresses'], 'emails' => ['/admin/emails', 'E-mails'], 'reglages' => ['/admin/reglages', 'Réglages'], 'sauvegardes' => ['/admin/sauvegardes', 'Sauvegardes'], 'journal' => ['/admin/journal', 'Journal'], 'systeme' => ['/admin/systeme', 'État du système']],
 ];
 function open_reports(): int { return (int) val('SELECT COUNT(*) FROM reports WHERE closed_at IS NULL'); }

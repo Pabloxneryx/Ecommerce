@@ -46,9 +46,7 @@ function sign_up(): never {
             }
         }
     }
-    narrow('Créer mon site', function () use ($f) {
-        $link = setting('lien_association') ? ' <a href="' . h(setting('lien_association')) . '">Voir le site de l\'association</a>' : '';
-        echo '<p class="lead">', h(setting('nom')), ' est gratuit et réservé aux adhérents de ', h(asso()), ' à jour de cotisation.', $link, ' Votre site reste un brouillon tant que vous ne le mettez pas en ligne.</p>';
+    slim('inscription', function () use ($f) {
         $addr = bare(url('/*'));
         $f->open('', 'data-inscription');
         $f->field("Code d'invitation", 'code', ['required' => true, 'maxlength' => 40, 'value' => get('code'), 'autocapitalize' => 'none', 'autocomplete' => 'off', 'spellcheck' => 'false', 'hint' => "Il se trouve dans l'invitation envoyée par l'association."]);

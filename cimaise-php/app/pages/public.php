@@ -1,75 +1,8 @@
 <?php
 declare(strict_types=1);
 
-/** Œuvres d'illustration de la page d'accueil (fichiers dans public/demo). */
-function demo_works(): array {
-    $w = fn(int $id, string $f, int $x, int $y, string $title, string $tech, ?float $h, ?float $l, string $year, string $status, ?int $price) => ['id' => $id, 'title' => $title, 'technique' => $tech, 'year' => $year, 'height' => $h, 'width' => $l, 'depth' => null, 'price_cents' => $price, 'status' => $status,
-        'images' => [['id' => $f, 'src' => "/demo/$f-m.jpg", 'large' => "/demo/$f-l.jpg", 'width' => $x, 'height' => $y]]];
-    return [
-        $w(1, 'ines-1', 1280, 1600, 'Marée basse', 'Huile sur toile', 100, 80, '2025', 'disponible', 180000),
-        $w(2, 'tomas-1', 1600, 1200, 'Relevé nº 4', 'Eau-forte', 30, 40, '2024', 'disponible', 24000),
-        $w(3, 'maud-1', 1200, 1600, 'Jardin de poche', 'Papiers découpés', 40, 30, '2025', 'vendue', null),
-        $w(4, 'ines-2', 1600, 1280, 'Midi, volets clos', 'Huile sur toile', 80, 100, '2024', 'reservee', null),
-        $w(5, 'maud-2', 1600, 1600, 'Conversation', 'Papiers découpés', 50, 50, '2025', 'disponible', 65000),
-    ];
-}
-function artist_card(array $a): void { ?>
-<a href="<?= h(site_url($a)) ?>" class="artist"><div class="cover"><?= $a['cover'] ? img($a['cover'], '') : '' ?></div><strong><?= h($a['name']) ?></strong><span><?= h(join_([$a['discipline'], $a['city']])) ?></span><span><?= plural((int) $a['works'], 'œuvre') ?></span></a>
-<?php }
 
-function home(): never {
-    [$artists] = explore_artists([], 3);
-    $nom = h(setting('nom')); $asso = h(asso());
-    $faq = [
-        'Qui peut créer un site ?' => "Les adhérents de " . asso() . " à jour de cotisation. L'association vous envoie une invitation personnelle, qui sert à ouvrir votre compte.",
-        'Combien ça coûte ?' => 'Rien de plus que votre cotisation : le site est gratuit pour les adhérents, sans carte bancaire et sans commission sur vos ventes.',
-        'Que devient mon site si ma cotisation se termine ?' => 'Il reste en ligne ' . setting('delai') . " jours, le temps de renouveler. Ensuite il est masqué au public, mais rien n'est effacé : il revient dès que l'association enregistre votre renouvellement.",
-        'Est-ce que je garde mes droits ?' => "Oui. Vous restez propriétaire de vos œuvres et de vos images. Vous nous autorisez seulement à les afficher sur votre site et dans les pages Artistes, Œuvres et Expositions, tant qu'elles sont en ligne.",
-        'Faut-il savoir faire un site ?' => "Non. Vous remplissez une fiche par œuvre et vous choisissez un thème, que vous pouvez ensuite ajuster. L'aperçu se met à jour pendant que vous réglez.",
-        'Puis-je vendre mes œuvres ?' => 'Vous pouvez afficher un prix et un état : disponible, réservée, vendue ou hors vente. Les personnes intéressées vous écrivent depuis la fiche, et la vente se conclut directement entre vous.',
-        'Quelles images envoyer ?' => "Des photos JPEG ou PNG, même lourdes : elles sont réduites à 2000 pixels avant l'envoi, et leurs données de localisation sont retirées.",
-        'Et si je veux partir ?' => 'Vous mettez votre site hors ligne en un clic, et vous pouvez télécharger tous vos textes et vos images. La suppression du compte efface vos œuvres, vos images et vos messages.',
-    ];
-    page(setting('nom') . ", votre site d'artiste", function () use ($artists, $nom, $asso, $faq) {
-        $demo = demo_works(); ?>
-<section class="hero"><div class="wrap">
-  <div class="hero-text">
-    <h1>Vos œuvres méritent un mur à elles</h1>
-    <p><?= $nom ?> héberge les sites des artistes de <?= $asso ?> : peintres, photographes, sculpteurs, graveurs. Accrochez vos œuvres, choisissez la couleur du mur, ouvrez au public.</p>
-    <p class="actions"><a href="/inscription" class="btn">Créer mon site</a><a href="/oeuvres" class="btn ghost">Voir les œuvres</a></p>
-    <p class="free">Gratuit pour les adhérents de <?= $asso ?>.<?php if (setting('lien_association')): ?> <a href="<?= h(setting('lien_association')) ?>">Découvrir l'association</a><?php endif ?></p>
-  </div>
-  <div class="hang"><?php foreach (array_slice($demo, 0, 3) as $w): ?><figure><?= img($w['images'][0], '', false) ?><figcaption><strong><?= h($w['title']) ?></strong><br><?= h($w['technique']) ?><br><?= h(size_of($w)) ?></figcaption></figure><?php endforeach ?></div>
-</div></section>
-<section class="wrap band">
-  <h2>Essayez les thèmes</h2>
-  <p class="lead"><?= count(THEMES) ?> thèmes pour les mêmes œuvres, et chacun se règle à votre goût. Ce sont ceux de votre futur site ; Camille Aubrac et ses œuvres sont fictives.</p>
-  <div class="try" data-look><?php
-        $look = theme_look('Grand bleu');
-        look_picker($look, $demo, 'demo-');
-        $site = $look + ['name' => 'Camille Aubrac', 'tagline' => "Peintures et papiers découpés, entre l'atelier et le bord de mer.", 'discipline' => 'Peinture', 'city' => 'Sète'];
-        echo '<div class="preview" inert>'; site_frame($site, '', fn() => site_home($site, $demo, '')); echo '</div>'; ?></div>
-</section>
-<section class="wrap band">
-  <h2>Tout ce qu'un site d'artiste doit savoir faire</h2>
-  <dl class="can"><?php foreach ([
-        'Une fiche complète par œuvre' => "Technique, dimensions, année, série, prix, état et jusqu'à huit vues de détail.",
-        'Une adresse à votre nom' => 'Courte, facile à écrire sur un cartel ou une carte de visite.',
-        'Votre démarche et votre parcours' => "Biographie, texte de démarche et liste d'expositions, classée par année.",
-        'Les demandes au même endroit' => "Chaque message arrive avec l'œuvre concernée. Votre e-mail reste caché.",
-        'Actualités et agenda' => "La vie de l'atelier sur votre site, et vos dates dans l'agenda commun. Les visiteurs peuvent vous suivre par e-mail.",
-        'Cartels et portfolio à imprimer' => "Une étiquette par œuvre avec son QR code, et un dossier d'artiste en PDF.",
-        "Certificats d'authenticité" => 'Un PDF à signer pour chaque œuvre vendue, avec un QR code qui permet de le vérifier.',
-        'Français et anglais' => 'Une seconde version de votre site pour les galeries et collectionneurs étrangers.',
-        'Une place dans la galerie commune' => 'Vos œuvres publiées apparaissent dans les pages Artistes et Œuvres, et peuvent rejoindre une exposition collective.',
-        "Un brouillon tant qu'il le faut" => 'Personne ne voit votre site avant que vous ne le mettiez en ligne.',
-    ] as $k => $v): ?><div><dt><?= h($k) ?></dt><dd><?= h($v) ?></dd></div><?php endforeach ?></dl>
-</section>
-<?php if ($artists): ?><section class="wrap band"><div class="head"><h2>Derniers artistes arrivés</h2><a href="/artistes">Tous les artistes</a></div><div class="artists"><?php foreach ($artists as $a) artist_card($a) ?></div></section><?php endif ?>
-<section class="wrap band split"><h2>Questions fréquentes</h2><div><?php foreach ($faq as $k => $v): ?><details><summary><?= h($k) ?></summary><p><?= h($v) ?></p></details><?php endforeach ?></div></section>
-<section class="final"><div class="wrap"><h2>Le mur est libre</h2><a href="/inscription" class="btn">Créer mon site</a></div></section><?php
-    }, ['raw_title' => true, 'description' => setting('description')]);
-}
+function home(): never { content_page(content('accueil')); }
 
 function filter_form(array $f, string $path, bool $dispo = false): void { ?>
 <form action="<?= $path ?>" class="filters" role="search">
@@ -87,42 +20,35 @@ function pager(array $params, int $page, bool $more, string $path): void {
 function artists(): never {
     $f = filters();
     [$list, $more] = explore_artists($f);
-    page('Artistes', function () use ($f, $list, $more) {
-        echo '<div class="wrap page"><h1>Artistes</h1>';
+    wide('artistes', function () use ($f, $list, $more) {
         filter_form($f, '/artistes');
         if ($list) { echo '<div class="artists">'; foreach ($list as $a) artist_card($a); echo '</div>'; }
         else echo '<p class="empty">', $f['q'] !== '' || $f['discipline'] ? 'Aucun artiste ne correspond à cette recherche.' : 'Aucun site n\'est encore en ligne. <a href="/inscription">Ouvrez le premier</a>.', '</p>';
         pager(['q' => $f['q'], 'discipline' => $f['discipline']], $f['page'], $more, '/artistes');
-        echo '</div>';
-    }, ['description' => 'Les artistes visuels hébergés, par discipline et par ville.']);
+    });
 }
 function artworks(): never {
     $f = filters();
     [$list, $more] = explore_works($f);
-    page('Œuvres', function () use ($f, $list, $more) {
-        echo '<div class="wrap page"><h1>Œuvres</h1>';
+    wide('oeuvres', function () use ($f, $list, $more) {
         filter_form($f, '/oeuvres', true);
         if ($list) {
-            echo '<div class="wall">';
-            foreach ($list as $w) echo '<a href="', h(site_url($w) . work_path($w)), '">', $w['images'] ? img($w['images'][0], $w['title']) : '', '<strong>', h($w['title']), '</strong><span>', h($w['artist']), '</span>', work_deal($w) ? '<span>' . h(work_deal($w)) . '</span>' : '', '</a>';
-            echo '</div>';
+            wall($list);
         } else echo '<p class="empty">', $f['q'] !== '' || $f['discipline'] || $f['dispo'] ? 'Aucune œuvre ne correspond à cette recherche.' : 'Aucune œuvre n\'est encore en ligne. <a href="/inscription">Accrochez la première</a>.', '</p>';
         pager(['q' => $f['q'], 'discipline' => $f['discipline'], 'dispo' => $f['dispo'] ? '1' : ''], $f['page'], $more, '/oeuvres');
-        echo '</div>';
-    }, ['description' => 'Peintures, estampes, photographies, sculptures : les œuvres de tous les artistes hébergés.']);
+    });
 }
 function shows(): never {
     $list = array_filter(collectives(), fn($c) => $c['works'] > 0);
-    page('Expositions', function () use ($list) {
-        echo '<div class="wrap page"><h1>Expositions</h1><p class="lead">Des œuvres de plusieurs artistes, réunies par ', h(asso()), '.</p>';
+    wide('expositions', function () use ($list) {
         if (!$list) echo '<p class="empty">Aucune exposition en ce moment. <a href="/oeuvres">Voir toutes les œuvres</a></p>';
         echo '<div class="posters">';
         foreach ($list as $c) {
             $l = theme_look($c['theme']); [, $bg, $ink] = PALETTES[$l['palette']];
             echo '<a href="/expositions/', $c['slug'], '"', st("background:$bg;color:$ink;font-family:" . font_var($l['font'])), '><strong>', h($c['title']), '</strong><span>', plural((int) $c['works'], 'œuvre'), '</span></a>';
         }
-        echo '</div></div>';
-    }, ['description' => 'Expositions collectives en ligne composées par ' . asso() . '.']);
+        echo '</div>';
+    });
 }
 function show(string $slug): never {
     $c = collectives(true, 'c.slug = ?', [$slug])[0] ?? not_found();
@@ -136,22 +62,18 @@ function show(string $slug): never {
     }, ['description' => cut($c['intro'], 200), 'noindex' => !$c['published'], 'image' => $works[0]['images'][0] ?? null, 'image_base' => url()]);
 }
 function agenda_page(): never {
-    $lead = 'Expositions, vernissages et portes ouvertes des artistes de ' . asso() . '.';
-    page('Agenda', function () use ($lead) {
+    wide('agenda', function () {
         $e = agenda();
-        echo '<div class="wrap page"><h1>Agenda</h1><p class="lead">', h($lead), '</p>';
         if ($e) event_list($e, 'fr', fn($x) => '<p>' . ($x['slug'] ? '<a href="' . h(site_url($x)) . '">' . h($x['artist']) . '</a>' : h(asso(true))) . '</p>');
         else echo "<p class=\"empty\">Aucune date à venir pour l'instant.</p>";
-        echo '</div>';
-    }, ['description' => $lead]);
+    });
 }
 
 function certificate_search(): never {
     if ($c = read_code(get('code'))) redirect("/certificat/$c");
-    narrow('Vérifier un certificat', function () { ?>
-<p class="lead">Saisissez le numéro inscrit sous le QR code.</p>
+    slim('certificat', function () { ?>
 <form class="form"><div class="field"><label for="code">Numéro du certificat</label><input id="code" name="code" required maxlength="20" placeholder="ABCD-EFGH-JKLM" autocapitalize="characters" autocomplete="off" spellcheck="false"></div><button class="btn">Vérifier</button></form><?php
-    }, ['description' => "Vérifiez un certificat d'authenticité à partir de son numéro."]);
+    });
 }
 function certificate_page(string $raw): never {
     // Assez large pour une foire, trop étroit pour deviner des numéros.
@@ -198,9 +120,8 @@ function report_page(): never {
             }
         }
     }
-    narrow('Signaler un contenu', function () use ($f) {
+    slim('signaler', function () use ($f) {
         if ($f->ok) { echo '<p class="notice ok" role="status">', h($f->ok), '</p>'; return; }
-        echo '<p class="lead">Œuvre copiée, contenu illégal, usurpation : dites-nous ce qui ne va pas et sur quelle page.</p>';
         $f->open();
         $f->trap();
         $f->field("Nom du site dans l'adresse", 'slug', ['required' => true, 'maxlength' => 200, 'value' => get('site'), 'hint' => 'Par exemple : camilleaubrac']);
@@ -234,41 +155,11 @@ function one_click_unsubscribe(): never {
     exit('Désinscription enregistrée.');
 }
 
-function legal(string $p): never {
-    $nom = setting('nom'); $a = asso(); $A = asso(true); $mail = setting('legal_email'); $d = setting('delai');
-    $pages = [
-        'mentions' => ['Mentions légales', [
-            'Éditeur' => setting('legal_editeur') . "\n" . setting('legal_adresse') . "\n" . $mail,
-            'Direction de la publication' => setting('legal_directeur'),
-            'Hébergeur' => setting('legal_hebergeur'),
-            'Contenus des artistes' => 'Chaque artiste est responsable des œuvres et des textes publiés sur son site. Pour signaler un contenu, utilisez la page « Signaler un contenu ».',
-        ]],
-        'conditions' => ["Conditions d'utilisation", [
-            'Le service' => "$nom permet aux artistes visuels de créer et d'héberger un site présentant leurs œuvres.",
-            'Accès réservé aux adhérents' => "Le service est gratuit et réservé aux adhérents de $a à jour de cotisation. Aucune commission n'est prélevée sur les ventes.",
-            'Fin de cotisation' => "Le site reste en ligne $d jours après la fin de cotisation, puis il est masqué au public. L'artiste garde l'accès à son espace et le site revient en ligne après le renouvellement.",
-            'Vos œuvres restent les vôtres' => "Vous conservez tous vos droits. Vous autorisez $nom à stocker, redimensionner et afficher vos images et vos textes sur votre site et dans les pages Artistes, Œuvres, Agenda et Expositions, y compris dans des expositions collectives en ligne composées par l'association, uniquement pour faire fonctionner le service et tant qu'ils sont en ligne.",
-            'Ce que vous publiez' => "Vous garantissez être l'auteur des œuvres présentées ou disposer des droits nécessaires. Les contenus illégaux, contrefaisants ou haineux sont interdits. Un contenu ou un site qui enfreint ces règles peut être masqué ; vous pouvez contester cette décision en nous écrivant.",
-            'Ventes' => "Les prix affichés sont indiqués par les artistes. Les ventes se concluent directement entre l'artiste et l'acheteur ; $nom n'y participe pas.",
-            "Certificats d'authenticité" => "Les certificats sont établis par les artistes, sous leur seule responsabilité. Ni $nom ni $a n'expertisent les œuvres. La page de vérification confirme seulement qu'un certificat a été émis depuis le compte de l'artiste, et s'il a été annulé. Elle reste en ligne après la fin de cotisation, tant que l'artiste garde son compte.",
-            "Fin d'utilisation" => 'Vous pouvez télécharger vos données et supprimer votre compte à tout moment depuis votre espace. Vos données sont alors effacées du site, puis des sauvegardes sous 30 jours.',
-        ] + (setting('conditions_plus') ? ['Précisions' => setting('conditions_plus')] : [])],
-        'confidentialite' => ['Confidentialité', [
-            'Données des artistes' => "E-mail, mot de passe (enregistré sous forme chiffrée irréversible), contenus du site. Elles servent à fournir le service et sont conservées jusqu'à la suppression du compte.",
-            'Données des adhérents' => "Nom, e-mail et date de fin de cotisation, transmis par $a pour ouvrir et maintenir l'accès au service.",
-            'Données des visiteurs' => "Les messages envoyés depuis un site (nom, e-mail, texte) sont transmis à l'artiste concerné et conservés jusqu'à ce qu'il les supprime. Les signalements sont conservés un an après leur traitement.",
-            'Cookies' => "Deux cookies, posés seulement à la connexion d'un artiste ou de l'équipe : l'un garde la session ouverte, l'autre reconnaît l'appareil pour prévenir en cas de connexion inhabituelle. Aucun traceur publicitaire, aucun cookie de mesure d'audience, aucun cookie pour les visiteurs.",
-            'Mesure des visites' => 'Nous comptons les pages vues par jour pour chaque site, sans cookie et sans profil. Pour ne pas compter deux fois la même personne, une empreinte de son adresse IP, différente chaque jour, est gardée 24 heures environ.',
-            'Abonnés aux actualités' => "L'adresse e-mail des personnes qui suivent un artiste sert uniquement à leur envoyer ses actualités, après confirmation. Chaque message contient un lien de désinscription, qui efface l'adresse. L'artiste voit le nombre d'abonnés, pas leurs adresses.",
-            "Certificats d'authenticité" => "L'artiste peut inscrire le nom de l'acquéreur sur un certificat, avec son accord. Ce nom figure sur le PDF et dans l'espace de l'artiste, jamais sur la page publique de vérification.",
-            'Vidéos' => "Les vidéos sont lues chez YouTube ou Vimeo. Rien n'est chargé chez eux avant que vous ne lanciez la lecture ; ils appliquent ensuite leurs propres règles.",
-            'Sécurité des comptes' => "Les connexions et les actions de l'équipe sont inscrites dans un journal avec l'adresse IP, conservé douze mois. Pour les visiteurs, une empreinte de l'adresse IP limite les envois répétés ; l'adresse elle-même n'est pas enregistrée par l'application.",
-            'E-mails envoyés' => 'Le contenu des e-mails envoyés par le site est effacé après 30 jours, leur trace (destinataire, objet, date) après 90 jours.',
-            'Sauvegardes' => 'Une copie de la base de données est gardée 30 jours au plus.',
-            'Vos droits' => "Vous pouvez accéder à vos données, les corriger, les effacer ou vous opposer à leur traitement en écrivant à l'éditeur ($mail), et saisir la CNIL.",
-        ] + (setting('confidentialite_plus') ? ['Précisions' => setting('confidentialite_plus')] : [])],
-    ];
-    narrow($pages[$p][0], function () use ($pages, $p) { foreach ($pages[$p][1] as $k => $v) echo '<section><h2>', h($k), '</h2><p class="pre">', h($v), '</p></section>'; });
+function legal(string $p): never { content_page(content($p)); }
+/** Page créée dans l'administration. L'équipe voit aussi les brouillons. */
+function free_page(array $p): never {
+    if (!$p['published'] && !can('pages')) not_found();
+    content_page($p, ['noindex' => !$p['published']]);
 }
 
 function robots(): never {
@@ -278,6 +169,7 @@ function robots(): never {
 function sitemap(): never {
     $u = array_map(fn($p) => url($p), ['', '/artistes', '/oeuvres', '/expositions', '/agenda', '/inscription']);
     foreach (rows('SELECT s.slug, s.subdomain FROM sites s WHERE ' . sql_public()) as $s) array_push($u, site_url($s), site_url($s) . '/a-propos');
+    if (pages_ready()) foreach (rows('SELECT slug FROM pages WHERE published = 1') as $p) if (!isset(BUILT_IN[$p['slug']])) $u[] = url('/' . $p['slug']);
     foreach (collectives() as $c) $u[] = url('/expositions/' . $c['slug']);
     foreach (rows('SELECT s.slug, s.subdomain, p.id FROM posts p JOIN sites s ON s.user_id = p.user_id WHERE p.visible = 1 AND p.blocked = 0 AND ' . sql_public() . ' ORDER BY p.id DESC LIMIT 5000') as $p) $u[] = site_url($p) . '/actualites/' . $p['id'];
     foreach (rows('SELECT s.slug, s.subdomain, w.id, w.title FROM artworks w JOIN sites s ON s.user_id = w.user_id WHERE w.visible = 1 AND w.blocked = 0 AND ' . sql_public() . ' ORDER BY w.id DESC LIMIT 40000') as $w) $u[] = site_url($w) . work_path($w);

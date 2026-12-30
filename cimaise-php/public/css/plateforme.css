@@ -236,3 +236,14 @@ summary { cursor: pointer; font-weight: 600; font-size: 1.1rem; padding: 14px 0;
 .codes { border: 2px solid var(--ink); padding: 24px 28px; max-width: 620px; } .codes ul { list-style: none; padding: 0; columns: 2; font-size: 1.2rem; line-height: 2; margin: 18px 0; }
 .rows .acts a { overflow-wrap: anywhere; }
 .space-acts { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; } .space-acts .link { color: var(--ink); }
+
+/* Pages composées de blocs. */
+.can dd p { margin: 0 0 .6em; } .hero p a:not(.btn) { color: inherit; }
+.part { margin: 0 0 clamp(28px, 4vw, 44px); } .reading .part { max-width: 860px; }
+.part > :last-child { margin-bottom: 0; } .reading h2 { font-size: clamp(1.35rem, 2.4vw, 1.7rem); }
+:is(.prose, .duo, .ask) ul, .lead + ul { padding-left: 1.2em; margin: 0 0 20px; } .prose { max-width: 42em; margin-bottom: 20px; } .prose p { margin: 0 0 1em; } .prose h3 { margin: 1.4em 0 .4em; font-size: 1.15rem; }
+.photo { margin: 0 0 24px; } .photo img { max-height: 80vh; width: auto; } .photo figcaption { color: var(--soft); font-size: .95rem; margin-top: 8px; }
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 16px; margin-bottom: 24px; } .album img { width: 100%; aspect-ratio: 1; object-fit: cover; }
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px clamp(24px, 4vw, 52px); align-items: center; margin-bottom: 28px; } .duo img { width: 100%; } .duo.droite > :first-child { order: 2; } .duo p { margin: 0 0 1em; }
+.final.boxed { margin: 0 0 40px; } .final.boxed .wrap { padding: 30px 28px; } .final.boxed h2 { font-size: clamp(1.4rem, 3vw, 2.1rem); }
+@media (max-width: 700px) { .duo { grid-template-columns: minmax(0, 1fr); } .duo.droite > :first-child { order: 0; } }

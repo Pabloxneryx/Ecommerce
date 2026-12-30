@@ -92,6 +92,11 @@ function clean_up(): void {
     run("DELETE FROM mails WHERE created_at < NOW() - INTERVAL 90 DAY");
     run('DELETE FROM views WHERE day < CURDATE() - INTERVAL 25 MONTH');
     drop_images('i.artwork_id IS NULL AND i.post_id IS NULL AND i.created_at < NOW() - INTERVAL 2 DAY AND NOT EXISTS (SELECT 1 FROM sites s WHERE s.portrait_id = i.id)', []);
+    // Images de pages qui ne servent plus dans aucune page ni version gardée.
+    if (pages_ready()) foreach (rows("SELECT id FROM site_images i WHERE created_at < NOW() - INTERVAL 2 DAY AND NOT EXISTS (SELECT 1 FROM pages p WHERE INSTR(p.blocks, i.id)) AND NOT EXISTS (SELECT 1 FROM page_versions v WHERE INSTR(v.blocks, i.id))") as $i) {
+        run('DELETE FROM site_images WHERE id = ?', [$i['id']]);
+        foreach (['l', 'm'] as $s) @unlink(image_file($i['id'], $s));
+    }
     foreach (glob(ROOT . '/data/cache/*') ?: [] as $f) if (filemtime($f) < time() - 86400) @unlink($f);
     foreach (glob(ROOT . '/data/journaux/php-*.log') ?: [] as $f) if (filemtime($f) < strtotime('-6 months')) @unlink($f);
 }

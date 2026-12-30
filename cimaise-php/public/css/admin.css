@@ -34,3 +34,14 @@
   .admin { grid-template-columns: minmax(0, 1fr); align-content: start; } .admin-nav { display: none; } .admin-menu { display: block; background: #fbf3f1; border: 0 !important; } .admin-menu summary { padding: 12px 16px; } .admin-menu nav { padding-bottom: 20px; }
   .health li { grid-template-columns: minmax(0, 1fr); gap: 6px; } .bulk { position: static; }
 }
+
+/* Éditeur de pages. */
+.page-form { max-width: 860px; margin-bottom: 44px; } .page-form h2 { margin-bottom: 12px; }
+.block { display: flex; align-items: flex-start; gap: 12px; border: 1px solid var(--line); margin-bottom: 10px; padding: 4px 12px 4px 16px; background: #fff; } .block:focus-within { border-color: var(--ink); }
+.block > details { flex: 1; min-width: 0; border: 0; } .block summary { font-size: 1rem; font-weight: 400; padding: 10px 0; } .block summary span { color: var(--soft); margin-left: 6px; overflow-wrap: anywhere; }
+.block-in { display: grid; gap: 16px; padding: 6px 0 16px; } .block .move { padding: 3px 0; gap: 4px; } .block .move button { width: 38px; height: 38px; }
+.format { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; } .format button { font: inherit; font-size: .92rem; color: var(--ink); background: #fbf3f1; border: 1px solid var(--line); padding: 5px 11px; min-height: 36px; cursor: pointer; } .format button:hover { background: var(--plaster); }
+.admin .adder .label { padding: 0; margin: 0 0 8px; font-size: 1rem; color: inherit; } .adder { background: #f3f4ff; padding: 16px; margin-bottom: 10px; } .adder .acts { margin: 0; gap: 8px; } .adder .btn { font-weight: 500; font-size: .95rem; min-height: 40px; padding: 6px 13px; background: #fff; border-width: 1px; } .adder .btn:hover { background: var(--ink); }
+.page-form .help { border: 0; } .help summary { font-size: 1rem; } .help code { background: #fbf3f1; padding: 1px 5px; }
+.page-form .save .acts { margin: 0; }
+@media (max-width: 600px) { .block { flex-direction: column-reverse; gap: 0; } .block > details { width: 100%; } }

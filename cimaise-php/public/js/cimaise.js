@@ -17,6 +17,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("submit", (e) => {
   const f = e.target;
   if (f.method !== "post" || e.defaultPrevented) return;
+  if (e.submitter?.formTarget === "_blank") return; // Un aperçu ne quitte pas la page.
   if (f.dataset.sent) return e.preventDefault();
   f.dataset.sent = "1";
   const b = e.submitter;
@@ -93,7 +94,7 @@ async function toJpeg(bmp, max, quality) {
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("L'image n'a pas pu être préparée."))), "image/jpeg", quality));
 }
 // Le réencodage retire aussi les métadonnées de la photo, dont la position GPS.
-async function upload(file) {
+async function upload(file, to) {
   const bmp = await createImageBitmap(file).catch(() => { throw new Error(`« ${file.name} » n'a pas pu être lue. Essayez en JPEG ou en PNG.`); });
   let large = await toJpeg(bmp, 2000, 0.9);
   if (large.size > 4_000_000) large = await toJpeg(bmp, 2000, 0.72);
@@ -101,14 +102,14 @@ async function upload(file) {
   f.append("large", large, "l.jpg");
   f.append("medium", await toJpeg(bmp, 800, 0.84), "m.jpg");
   bmp.close();
-  const r = await fetch("/images", { method: "POST", body: f, headers: { "X-CSRF": csrf() } }).catch(() => { throw new Error("Connexion interrompue. Réessayez."); });
+  const r = await fetch(to, { method: "POST", body: f, headers: { "X-CSRF": csrf() } }).catch(() => { throw new Error("Connexion interrompue. Réessayez."); });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error ?? "L'envoi a échoué. Réessayez.");
   return data.id;
 }
-$$("[data-images]").forEach((box) => {
+function imageBox(box) {
   const max = Number(box.dataset.images);
-  const hidden = $('[name="images"]', box), list = $(".thumbs", box), drop = $(".drop", box), input = $('[type="file"]', box), label = $("strong", drop), err = $("[data-error]", box);
+  const hidden = $('input[type="hidden"]', box), list = $(".thumbs", box), drop = $(".drop", box), input = $('[type="file"]', box), label = $("strong", drop), err = $("[data-error]", box);
   let ids = hidden.value ? hidden.value.split(",") : [];
   let busy = 0;
   function draw() {
@@ -133,7 +134,7 @@ $$("[data-images]").forEach((box) => {
     input.setCustomValidity("Patientez : l'image est en cours d'envoi.");
     for (const file of all.slice(0, Math.max(0, room))) {
       busy++; draw();
-      try { const id = await upload(file); ids = max === 1 ? [id] : [...ids, id]; } catch (e) { say(e.message); }
+      try { const id = await upload(file, box.dataset.envoi); ids = max === 1 ? [id] : [...ids, id]; } catch (e) { say(e.message); }
       busy--; draw();
     }
     input.value = "";
@@ -144,6 +145,74 @@ $$("[data-images]").forEach((box) => {
   drop.addEventListener("dragleave", () => drop.classList.remove("over"));
   drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); add(e.dataTransfer.files); });
   draw();
+}
+$$("[data-images]").forEach(imageBox);
+
+// Éditeur de pages -------------------------------------------------------------------------------------------------------
+$$("[data-page]").forEach((form) => {
+  const list = $("[data-blocs]", form), adder = $("[data-ajout]", form);
+  let next = 1000, dirty = !!$("[aria-invalid], .notice.bad", form);
+  const blocks = () => $$(":scope > [data-bloc]", list);
+  function refresh() {
+    const all = blocks();
+    all.forEach((b, i) => { $('[data-vers="haut"]', b).disabled = i === 0; $('[data-vers="bas"]', b).disabled = i === all.length - 1; });
+  }
+  function add(type) {
+    const copy = $(`template[data-modele="${type}"]`, form).content.firstElementChild.cloneNode(true), n = String(next++);
+    for (const e of [copy, ...$$("*", copy)]) for (const a of ["id", "name", "for", "aria-describedby"]) if (e.hasAttribute(a)) e.setAttribute(a, e.getAttribute(a).replace("NUM", n));
+    if (adder.parentElement === list) adder.before(copy); else list.append(copy);
+    $$("[data-images]", copy).forEach(imageBox);
+    dirty = true; refresh();
+    ($("input:not([type=hidden]), textarea", copy) ?? $("summary", copy)).focus();
+  }
+  form.addEventListener("click", (e) => {
+    const b = e.target.closest("button[type=button]"), box = b?.closest("[data-bloc]");
+    if (!b) return;
+    if (b.dataset.type) return add(b.dataset.type);
+    if (b.dataset.signe) return sign(b.dataset.signe, $("textarea", b.closest(".field")));
+    if (!box) { dirty = true; return; }
+    if (b.dataset.vers) {
+      const all = blocks(), i = all.indexOf(box);
+      if (b.dataset.vers === "haut") all[i - 1]?.before(box); else all[i + 1]?.after(box);
+      dirty = true; refresh();
+      (b.disabled ? $(".move button:not(:disabled)", box) : b).focus();
+      box.scrollIntoView({ block: "nearest" });
+    } else if ("apres" in b.dataset) { box.after(adder); $("button", adder).focus(); }
+    else if ("oter" in b.dataset && confirm("Retirer ce bloc ?")) {
+      const near = box.nextElementSibling ?? box.previousElementSibling;
+      box.remove(); dirty = true; refresh();
+      (near && $("summary, button", near) || $("button", adder)).focus();
+    } else if (b.closest("[data-images]")) dirty = true;
+  });
+  function sign(kind, t) {
+    const from = t.selectionStart, to = t.selectionEnd, text = t.value.slice(from, to);
+    let out;
+    if (kind === "gras") out = `**${text || "texte"}**`;
+    if (kind === "italique") out = `__${text || "texte"}__`;
+    if (kind === "lien") {
+      const url = prompt("Où mène ce lien ? Une page du site (/agenda), une adresse web ou un e-mail.", "https://");
+      if (!url?.trim() || url === "https://") return t.focus();
+      out = `[${text || "texte du lien"}](${url.trim()})`;
+    }
+    if (kind === "liste") out = (text || "élément").split("\n").map((l) => (l.trim() ? `- ${l}` : l)).join("\n");
+    if (kind === "intertitre") out = `## ${text || "Intertitre"}`;
+    // Une liste et un intertitre commencent toujours leur ligne.
+    if ((kind === "liste" || kind === "intertitre") && from > 0 && t.value[from - 1] !== "\n") out = `\n${out}`;
+    t.focus();
+    t.setRangeText(out, from, to, "end");
+    dirty = true;
+  }
+  form.addEventListener("input", (e) => {
+    dirty = true;
+    const box = e.target.closest("[data-bloc]");
+    if (box && /\[(titre|bouton)\]$/.test(e.target.name)) $("[data-resume]", box).textContent = e.target.value.slice(0, 60);
+  });
+  // Un bloc replié ne doit pas cacher un champ que le navigateur refuse.
+  form.addEventListener("invalid", (e) => { const d = e.target.closest("details"); if (d) d.open = true; }, true);
+  form.addEventListener("submit", (e) => { if (e.submitter?.formTarget !== "_blank") dirty = false; });
+  addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
+  refresh();
+  $("[aria-invalid], .block .err", form)?.scrollIntoView({ block: "center" });
 });
 
 // Composition d'une exposition ---------------------------------------------------------------------------------------------

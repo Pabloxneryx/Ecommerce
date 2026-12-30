@@ -62,6 +62,9 @@ const ROUTES = [
     'espace/export' => ['espace', 'space_export'],
     'espace/securite' => ['espace', 'space_security'],
     'images' => ['images', 'upload_image'],
+    'admin/images' => ['images', 'upload_site_image'],
+    'admin/pages' => ['admin_pages', 'admin_pages'],
+    'admin/pages/([a-z0-9-]{1,40})' => ['admin_pages', 'admin_page'],
 
     'admin' => ['admin', 'admin_home'],
     'admin/adherents' => ['admin_members', 'admin_members'],
@@ -112,7 +115,7 @@ function handle(): never {
     if (method() === 'POST' && $path !== 'desabonnement') {
         if (!same_origin()) { http_response_code(403); message_page('Envoi refusé', 'Ce formulaire ne vient pas de notre site, ou votre navigateur bloque une information nécessaire. Rechargez la page et recommencez.'); }
         $s = session();
-        $json = $path === 'images' ? ($_SERVER['HTTP_X_CSRF'] ?? '') : ($_POST['_c'] ?? '');
+        $json = in_array($path, ['images', 'admin/images'], true) ? ($_SERVER['HTTP_X_CSRF'] ?? '') : ($_POST['_c'] ?? '');
         if ($s && $path !== 'vues' && !hash_equals($s['csrf'], is_string($json) ? $json : '')) {
             http_response_code(403);
             message_page('Page expirée', "Vous vous êtes reconnecté depuis l'ouverture de cette page. Revenez en arrière, rechargez-la et recommencez.");
@@ -141,6 +144,7 @@ function handle(): never {
         exit;
     }
     [$first, $rest] = explode('/', $path, 2) + [1 => ''];
+    if ($rest === '' && !isset(BUILT_IN[$first]) && preg_match('~^[a-z0-9-]{3,40}$~D', $first) && $p = content($first)) { require_once __DIR__ . '/pages/public.php'; if (session()) header('Cache-Control: private, no-store'); free_page($p); }
     if (preg_match('~^[a-z0-9-]{3,40}$~D', $first)) artist_site($first, $rest, '/' . $first);
     not_found();
 }

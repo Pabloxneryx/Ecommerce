@@ -37,8 +37,6 @@ const SETTINGS = [
     'legal_email' => 'À compléter : adresse e-mail de contact',
     'legal_directeur' => 'À compléter : nom du directeur ou de la directrice de la publication',
     'legal_hebergeur' => "OVH SAS\n2 rue Kellermann, 59100 Roubaix, France\nTéléphone : 1007",
-    'conditions_plus' => '',
-    'confidentialite_plus' => '',
 ];
 function settings(bool $reload = false): array {
     static $s = null;

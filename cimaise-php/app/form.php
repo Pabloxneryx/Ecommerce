@@ -11,10 +11,7 @@ final class Form {
     public function posted(): bool { return method() === 'POST' && ($_POST['do'] ?? '') === $this->do; }
     public function raw(string $k): string {
         $v = $_POST[$k] ?? '';
-        if (!is_string($v)) return '';
-        $v = mb_scrub($v, 'UTF-8');
-        // Ni caractères de contrôle, ni marques de direction qui masquent un texte.
-        return trim((string) preg_replace('~[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x{202a}-\x{202e}\x{2066}-\x{2069}]~u', '', str_replace("\r\n", "\n", $v)));
+        return is_string($v) ? clean_text($v) : '';
     }
     public function has(string $k): bool { return isset($_POST[$k]); }
     public function id(string $k = 'id'): int { return (int) filter_var($_POST[$k] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 4294967295, 'default' => 0]]); }
@@ -62,7 +59,7 @@ final class Form {
     }
     /** Identifiants d'images déjà envoyées. */
     public function images(int $max): array {
-        return array_slice(array_values(array_unique(array_filter(explode(',', $this->raw('images')), fn($s) => (bool) preg_match('~^[0-9a-f]{32}$~D', $s)))), 0, $max);
+        return image_ids($this->raw('images'), $max);
     }
     public function valid(): bool {
         if ($this->errors && !$this->error) $this->error = 'Vérifiez les champs signalés.';
@@ -128,6 +125,14 @@ final class Form {
         [$t, $sig] = explode('.', $this->raw('t') . '.');
         return !hash_equals(substr(hash_hmac('sha256', "form $t", config('cle')), 0, 20), $sig) || time() - (int) $t < 2 || time() - (int) $t > 86400;
     }
+}
+/** Ni caractères de contrôle, ni marques de direction qui masquent un texte. */
+function clean_text(string $v): string {
+    $v = mb_scrub($v, 'UTF-8');
+    return trim((string) preg_replace('~[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x{202a}-\x{202e}\x{2066}-\x{2069}]~u', '', str_replace("\r\n", "\n", $v)));
+}
+function image_ids(string $v, int $max): array {
+    return array_slice(array_values(array_unique(array_filter(explode(',', $v), fn($s) => (bool) preg_match('~^[0-9a-f]{32}$~D', $s)))), 0, $max);
 }
 /** Valeur brute d'un champ, sans retouche : pour les mots de passe. */
 function posted_text(string $k): string { $v = $_POST[$k] ?? ''; return is_string($v) ? $v : ''; }

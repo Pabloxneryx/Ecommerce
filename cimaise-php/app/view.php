@@ -42,7 +42,7 @@ function page(string $title, callable $body, array $o = []): never {
 <header class="top"><div class="wrap">
   <div class="brands"><a href="<?= h(url('/')) ?>" class="brand"><?= $nom ?></a><?= logo() ?></div>
   <nav aria-label="Principale">
-    <a href="/artistes">Artistes</a><a href="/oeuvres">Œuvres</a><a href="/expositions">Expositions</a><a href="/agenda">Agenda</a>
+    <a href="/artistes">Artistes</a><a href="/oeuvres">Œuvres</a><a href="/expositions">Expositions</a><a href="/agenda">Agenda</a><?php foreach (menu_pages('haut') as $m): ?><a href="/<?= h($m['slug']) ?>"><?= h(fill($m['title'])) ?></a><?php endforeach ?>
     <?php if ($u): ?><?php if (is_team($u)): ?><a href="/admin">Administration</a><?php endif ?><a href="<?= own_site_exists($u) ? '/espace' : '/espace/securite' ?>" class="strong"><?= own_site_exists($u) ? 'Mon espace' : 'Mon compte' ?></a>
     <?php else: ?><a href="/connexion">Connexion</a><a href="/inscription" class="strong">Créer mon site</a><?php endif ?>
   </nav>
@@ -51,7 +51,7 @@ function page(string $title, callable $body, array $o = []): never {
 <footer class="bottom"><div class="wrap">
   <div class="brands"><a href="/" class="brand"><?= $nom ?></a><?= logo() ?></div>
   <nav aria-label="Pied de page">
-    <?php foreach (['/artistes' => 'Artistes', '/oeuvres' => 'Œuvres', '/expositions' => 'Expositions', '/agenda' => 'Agenda', '/certificat' => 'Vérifier un certificat', '/signaler' => 'Signaler un contenu', '/legal/conditions' => "Conditions d'utilisation", '/legal/confidentialite' => 'Confidentialité', '/legal/mentions' => 'Mentions légales'] as $k => $l): ?><a href="<?= $k ?>"><?= h($l) ?></a><?php endforeach ?>
+    <?php foreach (['/artistes' => 'Artistes', '/oeuvres' => 'Œuvres', '/expositions' => 'Expositions', '/agenda' => 'Agenda'] + array_column(array_map(fn($m) => ['/' . $m['slug'], fill($m['title'])], menu_pages('bas')), 1, 0) + ['/certificat' => 'Vérifier un certificat', '/signaler' => 'Signaler un contenu', '/legal/conditions' => "Conditions d'utilisation", '/legal/confidentialite' => 'Confidentialité', '/legal/mentions' => 'Mentions légales'] as $k => $l): ?><a href="<?= $k ?>"><?= h($l) ?></a><?php endforeach ?>
   </nav>
 </div></footer><?php
     }, $o);
@@ -172,10 +172,13 @@ function image_picker(Form $f, string $label, array $images, int $max, string $h
         $found = $ids ? array_column(rows('SELECT id, width, height FROM images WHERE user_id = ? AND id IN (' . marks($ids) . ')', [user()['id'], ...$ids]), null, 'id') : [];
         $images = array_values(array_filter(array_map(fn($id) => isset($found[$id]) ? pic($found[$id]) : null, $ids)));
     }
-    echo '<div class="field" data-images="', $max, '"><span class="label">', h($label), '</span><input type="hidden" name="images" value="', implode(',', array_column($images, 'id')), '"><ul class="thumbs">';
+    image_field($label, 'images', $images, $max, $hint, '/images', $f->errors['images'] ?? '');
+}
+function image_field(string $label, string $name, array $images, int $max, string $hint, string $to, string $err): void {
+    echo '<div class="field" data-images="', $max, '" data-envoi="', $to, '"><span class="label">', h($label), '</span><input type="hidden" name="', $name, '" value="', implode(',', array_column($images, 'id')), '"><ul class="thumbs">';
     foreach ($images as $i) echo '<li data-id="', $i['id'], '"><img src="', $i['src'], '" alt=""><div></div></li>';
     echo '</ul><label class="drop"><input type="file" accept="image/*"', $max > 1 ? ' multiple' : '', ' aria-label="', h($label), '"><strong>Choisir ou déposer une image</strong><span>', h($hint), '</span></label><div aria-live="polite" data-error></div>';
-    $f->err('images');
+    if ($err) echo '<small class="err">', h($err), '</small>';
     echo '<noscript><small class="err">L\'envoi d\'images demande JavaScript.</small></noscript></div>';
 }
 

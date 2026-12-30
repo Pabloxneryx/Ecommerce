@@ -67,7 +67,8 @@ function slug_error(string $s): ?string {
 }
 /** L'adresse est-elle libre pour ce compte ? Les anciennes adresses restent à leur propriétaire. */
 function slug_free(string $s, int $uid = 0): bool {
-    return !val('SELECT 1 FROM sites WHERE slug = ? AND user_id <> ?', [$s, $uid]) && !val('SELECT 1 FROM old_slugs WHERE slug = ? AND user_id <> ?', [$s, $uid]);
+    return !val('SELECT 1 FROM sites WHERE slug = ? AND user_id <> ?', [$s, $uid]) && !val('SELECT 1 FROM old_slugs WHERE slug = ? AND user_id <> ?', [$s, $uid])
+        && !(pages_ready() && val('SELECT 1 FROM pages WHERE slug = ?', [$s]));
 }
 
 function work_path(array $w): string { return '/oeuvre/' . ltrim(slugify($w['title']) . '-' . $w['id'], '-'); }
