@@ -1,5 +1,7 @@
 # muRum.fr, refonte
 
+**La version à mettre en ligne est celle sous WordPress : voir [`wordpress/`](wordpress/README.md).** Le site statique décrit ci-dessous sert de maquette.
+
 Site statique, sans dépendance ni base de données. Le dossier `site/` est prêt à être mis en ligne tel quel.
 
 | Chemin | Contenu |
