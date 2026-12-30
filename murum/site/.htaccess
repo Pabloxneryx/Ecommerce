@@ -1,0 +1,12 @@
+# Hébergement Apache (OVH)
+ErrorDocument 404 /404.html
+Redirect 301 /boutique/ /contact/
+Redirect 301 /print/ /les-artistes/
+Redirect 301 /mon-compte/ /
+RedirectMatch 301 ^/category/.* /les-artistes/
+RedirectMatch 301 ^/sitemap_index\.xml$ /sitemap.xml
+<IfModule mod_expires.c>
+ExpiresActive On
+ExpiresByType image/webp "access plus 6 months"
+ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>
