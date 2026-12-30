@@ -2,12 +2,12 @@ import "server-only";
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 
-const COOKIE = "nocea_admin";
+const COOKIE = "musee_admin";
 
 function token() {
   const pwd = process.env.ADMIN_PASSWORD;
   if (!pwd) return null;
-  return crypto.createHmac("sha256", pwd).update("nocea-admin-v1").digest("hex");
+  return crypto.createHmac("sha256", pwd).update("musee-admin-v1").digest("hex");
 }
 
 export async function isAdmin() {

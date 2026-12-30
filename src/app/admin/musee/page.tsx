@@ -13,7 +13,7 @@ export default async function MuseumAdmin() {
   if (!(await museumReady())) {
     return (
       <Notice title="Ouvrir le musée">
-        <p>Il reste à créer les tables du musée dans votre base de données. Celles de la boutique ne sont pas modifiées.</p>
+        <p>Il reste à créer les tables du musée dans votre base de données.</p>
         <form action={initMuseum} className="mt-6 flex flex-wrap gap-2">
           <Submit name="contenu" value="demo">Commencer avec les expositions de démonstration</Submit>
           <Submit name="contenu" value="vide" className="m-btn-line">Commencer avec un musée vide</Submit>

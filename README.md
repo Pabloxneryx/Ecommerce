@@ -1,29 +1,13 @@
-# Nocéa · boutique e-commerce
+# Musée virtuel
 
-Boutique DTC « rituels du sommeil » : Next.js 16 (App Router) + Tailwind 4 + Postgres Neon, déployée sur Vercel.
-La marque, le catalogue et les visuels sont des **exemples à remplacer** par les vôtres.
-
-## Ce qui est inclus
-
-| Domaine | Fonctionnalités |
-| --- | --- |
-| Conversion | Panier tiroir avec cross-sell, barre de livraison offerte, code de bienvenue via popup (25 s / intention de sortie), barre d'achat collante sur mobile, date de livraison estimée, réassurance (essai 30 nuits, retours gratuits) |
-| Checkout | Une seule page, sans création de compte, code promo, message cadeau, prix recalculés côté serveur, Stripe Checkout (CB, Apple Pay, Google Pay) |
-| SEO | Pages produits statiques, JSON-LD Product / Breadcrumb / FAQ / Organization, sitemap.xml, robots.txt, balises canoniques |
-| Confiance | Avis clients réels uniquement (modérés), aucun faux prix barré : seules les économies réelles des coffrets sont affichées |
-| Back-office | `/admin` : CA et panier moyen sur 30 jours, commandes et statuts, modération des avis, nombre d'abonnés |
-| Légal (FR) | CGV, mentions légales, confidentialité, livraison et retours (modèles à compléter) |
-
-## Musée virtuel
-
-Un espace indépendant de la boutique, avec sa propre mise en page.
+Expositions en salles 3D à parcourir dans le navigateur, avec leur interface d'administration : Next.js 16 (App Router), Tailwind 4, three.js et Postgres Neon, déployé sur Vercel.
 
 | Adresse | Rôle |
 | --- | --- |
 | `/musee` | Accueil : expositions ouvertes et artistes exposés |
 | `/musee/expositions/…` | Présentation d'une exposition et liste des œuvres, lisible sans 3D |
 | `/musee/expositions/…/visite` | Visite des salles en 3D : déplacement libre, visite guidée, plan, loupe |
-| `/admin/musee` | Administration (même mot de passe que `/admin`) |
+| `/admin` | Connexion, puis administration du musée |
 
 **Mise en route** : ouvrez `/admin/musee` et cliquez sur l'un des boutons d'initialisation, ou lancez `npm run db:migrate`. Tant que les tables n'existent pas, le site public montre deux expositions de démonstration.
 
@@ -39,22 +23,14 @@ La lumière de chaque salle (ciel, soleil, spots, ombres, rebonds colorés) est 
 
 **Code** : géométrie et accrochage automatique dans `src/lib/museum/layout.ts`, moteur 3D (three.js) dans `src/components/museum/engine.ts`, éditeur de salle dans `src/components/museum/admin/RoomEditor.tsx`. Les images de démonstration viennent du Metropolitan Museum of Art (CC0).
 
-## Personnaliser
-
-- **Marque, seuils, code promo, mentions légales** : `src/lib/site.ts`
-- **Produits** (prix en centimes, textes, caractéristiques, produits associés) : `src/lib/products.ts`
-- **FAQ générale** : `src/lib/content.ts`
-- **Couleurs et typographies** : `src/app/globals.css` (`@theme`)
-- **Visuels** : `src/components/ProductArt.tsx` dessine des illustrations SVG provisoires. Remplacez-les par vos photos (`next/image`).
+Les mentions légales sont à compléter dans `src/app/musee/mentions-legales/page.tsx`.
 
 ## Variables d'environnement
 
 | Variable | Rôle |
 | --- | --- |
-| `DATABASE_URL` | Connexion Neon Postgres (obligatoire pour les commandes) |
+| `DATABASE_URL` | Connexion Neon Postgres (obligatoire pour administrer le musée) |
 | `ADMIN_PASSWORD` | Mot de passe de `/admin` |
-| `STRIPE_SECRET_KEY` | Active les paiements réels. Sans cette clé, les commandes sont enregistrées en **mode démo** |
-| `STRIPE_WEBHOOK_SECRET` | Signature du webhook `checkout.session.completed` → `/api/stripe/webhook` (passe la commande en « Payée ») |
 | `NEXT_PUBLIC_SITE_URL` | URL publique (pour le SEO) |
 | `NOINDEX` | `1` bloque l'indexation. À retirer au lancement |
 

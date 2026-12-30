@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
     },
   },
   poweredByHeader: false,
+  redirects: async () => [
+    { source: "/", destination: "/musee", permanent: false },
+    { source: "/mentions-legales", destination: "/musee/mentions-legales", permanent: false },
+  ],
 };
 
 export default nextConfig;
